@@ -1,0 +1,75 @@
+# Tareas del Trabajo Final
+
+Entre paréntesis, de dónde sale cada requirimiento: **C** = consigna, **P** = devolución de David.
+Lo marcado como *adaptar* ya existe en el template de la cátedra y se ajusta al caso.
+
+## Etapa 0 — Repositorio y entorno
+- [x] 0.1 Repositorio generado desde el template de la cátedra
+- [x] 0.2 Clonado en WSL, `make doctor` y tests del template en verde
+- [x] 0.3 README del trabajo final (la guía del template pasa a `docs/`)
+- [x] 0.4 Lista de tareas
+
+## Etapa 1 — Datos y sesgo (rama `etapa-1-datos`)
+- [ ] 1.1 Carpeta `phishing/` con sus dependencias fijadas y `data/` ignorada por git
+- [ ] 1.2 Normalización de URLs a dominio (`phishing/core/urls.py`)
+- [ ] 1.3 Tests de la normalización, incluida la misma URL escrita de distintas formas (P)
+- [ ] 1.4 Descarga del dataset con hash y metadata (C 2.3)
+- [ ] 1.5 Exploración: estadísticas por clase
+- [ ] 1.6 Exploración: modelo atajo y prueba de invariancia (P)
+- [ ] 1.7 Gráfico y reporte `docs/tfi/reportes/01_exploracion.md`
+- [ ] 1.8 Documento de decisiones `docs/tfi/01-datos-y-sesgo.md`
+- [ ] 1.9 Dataset a nivel de dominio, con su test
+- [ ] 1.10 Atajos en el `Makefile` y Pull Request de la etapa
+
+## Etapa 2 — Modelo y servicio de entrenamiento (C 2.2, 2.3)
+- [ ] Features léxicas del dominio
+- [ ] Split train/test agrupado por dominio registrable
+- [ ] v1 Regresión Logística, v2 Random Forest, v3 LightGBM, con validación cruzada
+- [ ] Métricas en train y test, tiempo de entrenamiento, comparación con la versión anterior
+- [ ] Versionado `vYYYYMMDD_HHMMSS` con `model.joblib` y `metadata.json`
+- [ ] Set fijo de casos de control
+
+## Etapa 3 — API de servicio (C 2.1, P) — *adaptar* `model/serve.py`
+- [ ] `POST /v1/check`, `/healthz`, `/metrics`
+- [ ] Validación de entrada y manejo de errores
+- [ ] API key por cliente y límite de pedidos
+- [ ] Listado de versiones y cambio de versión activa
+
+## Etapa 4 — Base de datos (C 2.4, P)
+- [ ] PostgreSQL como StatefulSet (chart de Helm)
+- [ ] Tablas de predicciones, entrenamientos, versiones y etiquetas tardías
+
+## Etapa 5 — Flujo de la primera capa (P)
+- [ ] Listener de CertStream, cola y workers
+- [ ] Enriquecimiento DNS y edad del dominio solo para sospechosos
+- [ ] Dominios recién registrados (lista diaria)
+
+## Etapa 6 — Contenedores y Kubernetes local (C 3) — *adaptar* Dockerfile y `helm/charts/model`
+- [ ] Imágenes livianas, dependencias fijadas, sin secretos
+- [ ] Charts de Helm del servicio, los workers y PostgreSQL
+- [ ] Prueba completa en k3d
+
+## Etapa 7 — Infraestructura en GCP (C 3) — *adaptar* `terraform/`
+- [ ] GKE, Artifact Registry, bucket de modelos y cuentas de servicio
+- [ ] Alerta de presupuesto
+
+## Etapa 8 — CI/CD (C 3) — *adaptar* `ci.yml` y `deploy.yml`
+- [ ] Sumar `phishing/` a tests, build y publish con OIDC
+- [ ] Sacar las cargas de otras aulas (`pow/`, `contracts/`)
+
+## Etapa 9 — Observabilidad y escalado (C, P) — *adaptar* `observability/`
+- [ ] Dashboard del servicio y alertas propias del caso
+- [ ] HPA en la API y en los workers
+
+## Etapa 10 — Reentrenamiento continuo (P)
+- [ ] Datos nuevos de feeds de phishing y rankings de dominios
+- [ ] Champion/challenger, etiquetas tardías, rollback, protección contra datos falsos
+
+## Etapa 11 — Pruebas y análisis (C 4, P) — *adaptar* `loadtest/`
+- [ ] API: 1, 3 y 5 réplicas con 1, 2, 5 y 10 peticiones concurrentes
+- [ ] Flujo: dominios por segundo, latencia, costo y anticipación respecto de los feeds
+
+## Etapa 12 — Documentación e informe (C 5)
+- [ ] Diagrama de arquitectura, decisiones, despliegue reproducible, endpoints
+- [ ] Resultados con análisis y reflexión crítica
+- [ ] Informe en PDF y entrega (hasta el 20/12/2026)

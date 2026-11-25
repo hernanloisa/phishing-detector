@@ -29,4 +29,4 @@ Python · scikit-learn · LightGBM · FastAPI · PostgreSQL · Docker · Kuberne
 Prasad, A. & Chandra, S. (2024). *PhiUSIIL Phishing URL (Website)* [Dataset]. UCI Machine Learning Repository. https://doi.org/10.1016/j.cose.2023.103545 — CC BY 4.0.
 
 ## Estado
-🚧 En construcción.
+🚧 En construcción. El avance por etapas está en [docs/tfi/tareas.md](docs/tfi/tareas.md).
