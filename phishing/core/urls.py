@@ -1,5 +1,4 @@
 """URL and domain normalization.
-
 This is the entry point of the whole system: training, the stream workers and the API all use this module to turn any input 
 (a full URL or a bare domain, with or without "www", with or without a path) into the same representation.
 
@@ -9,7 +8,6 @@ to do with phishing.
 """
 
 from __future__ import annotations
-
 import ipaddress
 import re
 from dataclasses import asdict, dataclass
