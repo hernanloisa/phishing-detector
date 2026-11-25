@@ -1,0 +1,4 @@
+# Extra dependencies for dataset exploration only (NOT in the image).
+matplotlib==3.11.2
+requests==2.34.2
+ucimlrepo==0.0.7
