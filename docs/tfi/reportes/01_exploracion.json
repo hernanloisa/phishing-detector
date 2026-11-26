@@ -1,0 +1,101 @@
+{
+  "generated_at": "2026-11-26T14:26:28+00:00",
+  "source_file": "PhiUSIIL_Phishing_URL_Dataset.csv",
+  "rows": 235795,
+  "by_class": {
+    "legitimate": {
+      "rows": 134850,
+      "url_length_median": 27.0,
+      "url_length_p95": 36.0,
+      "pct_https": 100.0,
+      "pct_www": 100.0,
+      "pct_path": 0.0,
+      "pct_query": 0.0,
+      "pct_ip_host": 0.0,
+      "pct_https_www_only": 100.0,
+      "mean_subdomains": 0.03,
+      "unique_hostnames": 134850,
+      "unique_registrable_domains": 132186,
+      "unparseable_urls": 0,
+      "top_suffixes": {
+        "com": 68757,
+        "org": 16516,
+        "net": 3993,
+        "co.uk": 3807,
+        "de": 3307,
+        "edu": 1856,
+        "it": 1577,
+        "com.au": 1574,
+        "nl": 1536,
+        "ca": 1356
+      }
+    },
+    "phishing": {
+      "rows": 100945,
+      "url_length_median": 34.0,
+      "url_length_p95": 99.0,
+      "pct_https": 48.74,
+      "pct_www": 41.4,
+      "pct_path": 27.2,
+      "pct_query": 6.02,
+      "pct_ip_host": 0.6,
+      "pct_https_www_only": 1.03,
+      "mean_subdomains": 0.421,
+      "unique_hostnames": 84302,
+      "unique_registrable_domains": 65628,
+      "unparseable_urls": 0,
+      "top_suffixes": {
+        "com": 34936,
+        "web.app": 5754,
+        "firebaseapp.com": 5594,
+        "ru": 2951,
+        "repl.co": 2882,
+        "net": 2788,
+        "top": 2326,
+        "io": 2163,
+        "org": 1513,
+        "xyz": 1448
+      }
+    }
+  },
+  "domains": {
+    "unique_hostnames": 219094,
+    "rows_with_repeated_hostname": 16701,
+    "hostnames_in_both_classes": 58,
+    "registrable_domains_in_both_classes": 106,
+    "examples_registrable_in_both_classes": [
+      "1x[.]com",
+      "acm[.]org",
+      "adgf[.]am",
+      "adobe[.]com",
+      "agilecrm[.]com",
+      "airlinemeals[.]net",
+      "alphauniforms[.]ae",
+      "amna[.]gr",
+      "bestdoctors[.]com",
+      "bnpb[.]go[.]id"
+    ]
+  },
+  "samples": {
+    "legitimate": [
+      "hxxps://www[.]atelierozmoz[.]be",
+      "hxxps://www[.]diemon[.]com",
+      "hxxps://www[.]wausauschools[.]org",
+      "hxxps://www[.]paademode[.]com",
+      "hxxps://www[.]boxturtles[.]com",
+      "hxxps://www[.]mmstadium[.]com",
+      "hxxps://www[.]brswimwear[.]com",
+      "hxxps://www[.]leathercouncil[.]org"
+    ],
+    "phishing": [
+      "hxxp://www[.]soeme[.]com",
+      "hxxp://www[.]v2cde1b0d66c767a23cfb34c14552836d3[.]ws",
+      "hxxps://locateme[.]co[.]nz/wp-content/jam/ichiemagiksouthwest123[.]html",
+      "hxxp://www[.]kwan078lj[.]web[.]app",
+      "hxxps://jumptruegallery[.]000webhostapp[.]com/download-documents",
+      "hxxps://www[.]jcb[.]dotcombinations[.]com/",
+      "hxxps://www[.]1000bottlesparty[.]com/jp",
+      "hxxp://www[.]artzvuk[.]by"
+    ]
+  }
+}
