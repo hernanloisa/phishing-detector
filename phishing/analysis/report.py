@@ -140,7 +140,7 @@ def _metrics_lines(dictionary: dict) -> list[str]:
     flagged = dictionary["pct_legitimate_flagged_as_phishing"]
     return [
         f"- Features: `{', '.join(dictionary['features'])}`",
-        f"- Accuracy: **{_pct(result['accuracy'])}** (decir siempre la clase mayoritaria: "
+        f"- Accuracy: **{_pct(result['accuracy'])}** (referencia, responder siempre \"legítima\": "
         f"{_pct(dictionary['majority_class_baseline'])})",
         f"- Precisión phishing: {_pct(result['precision_phishing'])} · "
         f"Recall phishing: {_pct(result['recall_phishing'])} · F1: {_pct(result['f1_phishing'])}",

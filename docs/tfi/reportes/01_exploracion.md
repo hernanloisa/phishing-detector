@@ -29,7 +29,7 @@ Archivo de origen: `PhiUSIIL_Phishing_URL_Dataset.csv` · Filas: 235.795 · Expl
 Regresión Logística que solo ve cómo está escrita la URL, sin ninguna información del dominio. División 80/20 estratificada, semilla 42.
 
 - Features: `is_https, has_www, has_path, has_query, path_depth`
-- Accuracy: **99,50 %** (decir siempre la clase mayoritaria: 57,19 %)
+- Accuracy: **99,50 %** (referencia, responder siempre "legítima": 57,19 %)
 - Precisión phishing: 100,00 % · Recall phishing: 98,84 % · F1: 99,41 %
 
 | | Predijo legítima | Predijo phishing |
@@ -52,7 +52,7 @@ Invariancia sobre 26.970 sitios legítimos del test:
 Regresión Logística que solo ve cuántos subdominios tiene el hostname normalizado. Misma división.
 
 - Features: `n_subdomains`
-- Accuracy: **69,84 %** (decir siempre la clase mayoritaria: 57,19 %)
+- Accuracy: **69,84 %** (referencia, responder siempre "legítima": 57,19 %)
 - Precisión phishing: 89,55 % · Recall phishing: 33,46 % · F1: 48,72 %
 
 | | Predijo legítima | Predijo phishing |
