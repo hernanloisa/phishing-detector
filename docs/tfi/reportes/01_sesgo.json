@@ -1,0 +1,74 @@
+{
+  "generated_at": "2026-11-27T11:53:35+00:00",
+  "source_file": "PhiUSIIL_Phishing_URL_Dataset.csv",
+  "rows": 235795,
+  "split": {
+    "test_size": 0.2,
+    "stratified": true,
+    "seed": 42
+  },
+  "format_shortcut": {
+    "features": [
+      "is_https",
+      "has_www",
+      "has_path",
+      "has_query",
+      "path_depth"
+    ],
+    "train_rows": 188636,
+    "test_rows": 47159,
+    "majority_class_baseline": 0.5719,
+    "test": {
+      "accuracy": 0.995,
+      "precision_phishing": 1.0,
+      "recall_phishing": 0.9884,
+      "f1_phishing": 0.9941,
+      "confusion_matrix": {
+        "legitimate_ok (TN)": 26970,
+        "false_alarms (FP)": 0,
+        "missed_phishing (FN)": 235,
+        "phishing_detected (TP)": 19954
+      }
+    },
+    "legitimate_test_hosts": 26970,
+    "pct_legitimate_flagged_as_phishing": {
+      "original (https://www.host)": 0.0,
+      "without www": 100.0,
+      "http without www": 100.0,
+      "inner page": 100.0,
+      "with query": 100.0
+    }
+  },
+  "structure_shortcut": {
+    "features": [
+      "n_subdomains"
+    ],
+    "train_rows": 188636,
+    "test_rows": 47159,
+    "majority_class_baseline": 0.5719,
+    "test": {
+      "accuracy": 0.6984,
+      "precision_phishing": 0.8955,
+      "recall_phishing": 0.3346,
+      "f1_phishing": 0.4872,
+      "confusion_matrix": {
+        "legitimate_ok (TN)": 26182,
+        "false_alarms (FP)": 788,
+        "missed_phishing (FN)": 13433,
+        "phishing_detected (TP)": 6756
+      }
+    },
+    "legitimate_test_hosts": 26970,
+    "pct_legitimate_flagged_as_phishing": {
+      "original (host)": 2.92,
+      "mail.host": 99.99,
+      "ayuda.host": 99.99,
+      "campus.host": 99.99
+    }
+  },
+  "normalization_check": {
+    "checked": 10000,
+    "identical": 10000,
+    "pct_identical": 100.0
+  }
+}
