@@ -1,0 +1,5 @@
+# Runtime dependencies of the phishing service (go into the image).
+numpy==2.5.5
+pandas==3.1.1
+scikit-learn==1.9.1
+tldextract==5.4.0

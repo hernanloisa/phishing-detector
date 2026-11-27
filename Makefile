@@ -140,3 +140,28 @@ clean: ## delete caches and local terraform dirs (never your data)
 	find . -name "__pycache__" -o -name ".pytest_cache" -o -name ".ruff_cache" | xargs rm -rf
 	for r in $(TF_ROOTS); do rm -rf terraform/$$r/.terraform; done
 	rm -rf contracts/out contracts/cache
+
+# --- TFI: phishing service (phishing/) ----------------------------------------
+# Stage 1 runs on your machine: it needs data/raw/, which is never in git.
+PHISHING_PY := uv run --python $(PYTHON) --with-requirements requirements.txt --with-requirements requirements-analysis.txt
+.PHONY: test-phishing phishing-data phishing-explore phishing-bias phishing-report phishing-dataset phishing-stage1
+
+test-phishing: ## pytest of the phishing service (TFI)
+	cd phishing && $(PHISHING_PY) --with pytest pytest -q
+
+phishing-data: ## TFI stage 1: download PhiUSIIL with ucimlrepo into data/raw/
+	cd phishing && $(PHISHING_PY) python -m analysis.download_dataset
+
+phishing-explore: ## TFI stage 1: per-class exploration -> docs/tfi/reportes/
+	cd phishing && $(PHISHING_PY) python -m analysis.explore
+
+phishing-bias: ## TFI stage 1: shortcut models and invariance tests
+	cd phishing && $(PHISHING_PY) python -m analysis.bias_test
+
+phishing-report: ## TFI stage 1: readable report and charts from the JSON results
+	cd phishing && $(PHISHING_PY) python -m analysis.report
+
+phishing-dataset: ## TFI stage 1: domain-level dataset into data/processed/
+	cd phishing && $(PHISHING_PY) python -m analysis.build_dataset
+
+phishing-stage1: test-phishing phishing-explore phishing-bias phishing-report phishing-dataset ## TFI stage 1: everything after the download

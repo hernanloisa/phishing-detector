@@ -10,16 +10,16 @@ Lo marcado como *adaptar* ya existe en el template de la cátedra y se ajusta al
 - [x] 0.4 Lista de tareas
 
 ## Etapa 1 — Datos y sesgo (rama `etapa-1-datos`)
-- [ ] 1.1 Carpeta `phishing/` con sus dependencias fijadas y `data/` ignorada por git
-- [ ] 1.2 Normalización de URLs a dominio (`phishing/core/urls.py`)
-- [ ] 1.3 Tests de la normalización, incluida la misma URL escrita de distintas formas (P)
-- [ ] 1.4 Descarga del dataset con hash y metadata (C 2.3)
-- [ ] 1.5 Exploración: estadísticas por clase
-- [ ] 1.6 Exploración: modelo atajo y prueba de invariancia (P)
-- [ ] 1.7 Gráfico y reporte `docs/tfi/reportes/01_exploracion.md`
-- [ ] 1.8 Documento de decisiones `docs/tfi/01-datos-y-sesgo.md`
-- [ ] 1.9 Dataset a nivel de dominio, con su test
-- [ ] 1.10 Atajos en el `Makefile` y Pull Request de la etapa
+- [x] 1.1 Carpeta `phishing/` con sus dependencias fijadas y `data/` ignorada por git
+- [x] 1.2 Normalización de URLs a dominio (`phishing/core/urls.py`)
+- [x] 1.3 Tests de la normalización, incluida la misma URL escrita de distintas formas (P)
+- [x] 1.4 Descarga del dataset con hash y metadata (C 2.3)
+- [x] 1.5 Exploración: estadísticas por clase
+- [x] 1.6 Exploración: modelo atajo y prueba de invariancia (P)
+- [x] 1.7 Gráfico y reporte `docs/tfi/reportes/01_exploracion.md`
+- [x] 1.8 Documento de decisiones `docs/tfi/01-datos-y-sesgo.md`
+- [x] 1.9 Dataset a nivel de dominio, con su test
+- [x] 1.10 Atajos en el `Makefile` y Pull Request de la etapa
 
 ## Etapa 2 — Modelo y servicio de entrenamiento (C 2.2, 2.3)
 - [ ] Features léxicas del dominio

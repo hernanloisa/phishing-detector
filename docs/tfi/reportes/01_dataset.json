@@ -1,0 +1,35 @@
+{
+  "version": "ds20261127_221732",
+  "created_at": "2026-11-27T22:17:32+00:00",
+  "unit": "normalized hostname (no scheme, www, port, path or query)",
+  "source": {
+    "file": "PhiUSIIL_Phishing_URL_Dataset.csv",
+    "sha256": "cb4e29fc9a16e20c6f9b3a157ac68e6605be2515b5b641211642d80fdde2169d"
+  },
+  "columns": [
+    "hostname",
+    "registrable_domain",
+    "subdomain",
+    "suffix",
+    "is_ip",
+    "is_phishing",
+    "registrable_in_both_classes",
+    "source"
+  ],
+  "counts": {
+    "input_rows": 235795,
+    "dropped_unparseable": 0,
+    "dropped_duplicates": 16643,
+    "dropped_hostname_in_both_classes": 116,
+    "output_rows": 219036,
+    "legitimate": 134792,
+    "phishing": 84244,
+    "pct_phishing": 38.46,
+    "unique_registrable_domains": 197650,
+    "rows_with_registrable_in_both_classes": 147
+  },
+  "output": {
+    "file": "domains_ds20261127_221732.csv",
+    "sha256": "1ec4ce3d719da909f13453a82bdc20a0f388d1c8374106f245cee44b4461a32f"
+  }
+}
