@@ -33,7 +33,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        service: [app, model, pow, observability/anvil-exporter]
+        service: [app, model, pow, observability/anvil-exporter, phishing]
     steps:
       - uses: actions/checkout@v4
 
