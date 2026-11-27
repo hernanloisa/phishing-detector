@@ -90,17 +90,27 @@ La fuente concreta se elige y se documenta en la etapa 2, después de verificar 
 
 Independientemente de los datos, la **prueba de invariancia de estructura** queda como **control obligatorio** del modelo: ninguna versión se promueve si marca como phishing la mayoría de los subdominios legítimos de control.
 
-## 6. Limpieza de datos (se aplica en el paso 1.9)
+## 6. Limpieza de datos
 
-| Problema | Cantidad | Decisión |
+Se aplica en `phishing/core/dataset.py`, que también va a usar el servicio de entrenamiento. Los conteos exactos están en [reportes/01_dataset.json](reportes/01_dataset.json).
+
+| Regla | Filas | Decisión |
 |---|---:|---|
-| Filas que repiten un hostname con la misma etiqueta | 16.701 | Se deduplican: queda una fila por hostname. |
-| Hostnames con las dos etiquetas | 58 | Se descartan: son contradictorios. |
-| Dominios registrables con las dos etiquetas | 106 | Se conservan y se marcan. Son casos reales: sitios legítimos con páginas o subdominios usados para phishing (por ejemplo `adobe.com` o `acm.org`). |
+| URLs que no se pueden normalizar | 0 | Se descartan. |
+| Filas que repiten un hostname con la misma etiqueta | 16.643 | Se deduplican: queda una fila por hostname. |
+| Hostnames con las dos etiquetas (58 hostnames, 2 filas cada uno) | 116 | Se descartan: son contradictorios. |
+| Hostnames de dominios registrables que tienen las dos etiquetas | 147 | Se conservan y se marcan. Son casos reales: sitios legítimos con páginas o subdominios usados para phishing (por ejemplo `adobe.com` o `acm.org`). La marca permite evaluarlos por separado. |
 
-Para esos 106 dominios, en la etapa 2 la división train/test se hace **agrupando por dominio registrable**: un mismo dominio no puede quedar de los dos lados, porque el modelo estaría "viendo" el test durante el entrenamiento.
+**Resultado:** 219.036 hostnames, de 197.650 dominios registrables distintos.
 
-Después de deduplicar y descartar los hostnames contradictorios, quedan aproximadamente 134.800 legítimos y 84.200 de phishing. La proporción pasa de 57/43 a cerca de 62/38: el phishing pierde más filas porque muchas de sus URLs eran páginas distintas del mismo sitio. Los números exactos los registra el paso 1.9.
+| | Antes | Después |
+|---|---:|---:|
+| Legítimas | 134.850 (57,2 %) | 134.792 (61,5 %) |
+| Phishing | 100.945 (42,8 %) | 84.244 (38,5 %) |
+
+El phishing pierde más filas porque muchas de sus URLs eran páginas distintas del mismo sitio. El desbalance resultante es moderado y no requiere rebalancear: alcanza con evaluar con precisión, recall y F1, además de accuracy.
+
+En la etapa 2, la división train/test se hace **agrupando por dominio registrable**: todos los hostnames de un mismo dominio quedan del mismo lado. Así, el test mide lo que importa en producción: si el modelo reconoce dominios que nunca vio.
 
 ## 7. Implicancias éticas
 
