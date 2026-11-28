@@ -1,0 +1,73 @@
+{
+  "version": "ds20261128_003222",
+  "created_at": "2026-11-28T00:32:22+00:00",
+  "parameters": {
+    "per_domain": 5,
+    "order": "Umbrella rank (most popular first)"
+  },
+  "base": {
+    "file": "domains_ds20261127_221732.csv",
+    "sha256": "1ec4ce3d719da909f13453a82bdc20a0f388d1c8374106f245cee44b4461a32f"
+  },
+  "umbrella": {
+    "file": "top-1m-2026-11-25.csv",
+    "sha256": "18dc11ebd4369b41f18f796c68f24c5c007d65e3c7fd4ad128d386592bf9dfee"
+  },
+  "columns": [
+    "hostname",
+    "registrable_domain",
+    "subdomain",
+    "suffix",
+    "is_ip",
+    "is_phishing",
+    "registrable_in_both_classes",
+    "source"
+  ],
+  "counts": {
+    "umbrella_names": 1000000,
+    "umbrella_with_subdomain": 703925,
+    "added_legitimate": 14770,
+    "added_registrable_domains": 5661,
+    "top_added_registrable_domains": {
+      "digicert.com": 5,
+      "icloud.com": 5,
+      "scorecardresearch.com": 5,
+      "opendns.com": 5,
+      "stackadapt.com": 5,
+      "amazon.com": 5,
+      "tapad.com": 5,
+      "onetrust.com": 5,
+      "media.net": 5,
+      "qualtrics.com": 5
+    },
+    "rows_before": 219036,
+    "rows_after": 233806,
+    "legitimate_after": 149562,
+    "phishing_after": 84244,
+    "pct_phishing_after": 36.03,
+    "pct_legitimate_with_subdomain_before": 2.81,
+    "pct_legitimate_with_subdomain_after": 12.41,
+    "pct_phishing_with_subdomain": 32.09,
+    "sample_added": [
+      "cacerts.geotrust.com",
+      "url6380.news.pitchbook.com",
+      "thumb.viva.co.id",
+      "emailsystem.jdsupra.com",
+      "downloadr2.apkmirror.com",
+      "thumbs4.imagebam.com",
+      "doctrack.fda.gov.ph",
+      "analytics66.techsmith.com",
+      "sgtm.skylark.co.jp",
+      "login.customerportal.iqvia.com",
+      "my.arval.com",
+      "click.guestreservations.com",
+      "app.amilia.com",
+      "ltfl.librarything.com",
+      "app.fooda.com"
+    ]
+  },
+  "output": {
+    "file": "combined_ds20261128_003222.csv",
+    "sha256": "ce230f3113232be8a082b02d62aea4db910a511c7c6c6ffffa3f86749c22cab3"
+  }
+}
