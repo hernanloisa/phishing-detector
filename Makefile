@@ -165,3 +165,29 @@ phishing-dataset: ## TFI stage 1: domain-level dataset into data/processed/
 	cd phishing && $(PHISHING_PY) python -m analysis.build_dataset
 
 phishing-stage1: test-phishing phishing-explore phishing-bias phishing-report phishing-dataset ## TFI stage 1: everything after the download
+
+# Stage 2 also runs on your machine: it needs data/processed/ and registry/.
+.PHONY: phishing-umbrella phishing-combine phishing-structure phishing-train phishing-tune phishing-model-report phishing-ablation phishing-stage2
+
+phishing-umbrella: ## TFI stage 2: download the Cisco Umbrella top-1M list into data/raw/umbrella/
+	cd phishing && $(PHISHING_PY) python -m analysis.download_umbrella
+
+phishing-combine: ## TFI stage 2: add Umbrella legitimate subdomains -> combined dataset
+	cd phishing && $(PHISHING_PY) python -m analysis.add_umbrella
+
+phishing-structure: ## TFI stage 2: structure shortcut on the combined dataset
+	cd phishing && $(PHISHING_PY) python -m analysis.structure_bias
+
+phishing-train: ## TFI stage 2: train LightGBM with default params and save a version
+	cd phishing && $(PHISHING_PY) python -m training.train --algorithm lightgbm
+
+phishing-tune: ## TFI stage 2: grouped 5-fold CV, then train and save the best LightGBM
+	cd phishing && $(PHISHING_PY) python -m training.tune --algorithm lightgbm
+
+phishing-model-report: ## TFI stage 2: versions, threshold and importance report
+	cd phishing && $(PHISHING_PY) python -m analysis.model_report
+
+phishing-ablation: ## TFI stage 2: retrain without tld / digit features and compare
+	cd phishing && $(PHISHING_PY) python -m analysis.ablation
+
+phishing-stage2: test-phishing phishing-combine phishing-structure phishing-tune phishing-model-report phishing-ablation ## TFI stage 2: everything after the Umbrella download
