@@ -1,8 +1,9 @@
 {
-  "version": "ds20261128_003222",
-  "created_at": "2026-11-28T00:32:22+00:00",
+  "version": "ds20261130_205218",
+  "created_at": "2026-11-30T20:52:18+00:00",
   "parameters": {
     "per_domain": 5,
+    "brand_per_domain": 100,
     "order": "Umbrella rank (most popular first)"
   },
   "base": {
@@ -26,48 +27,63 @@
   "counts": {
     "umbrella_names": 1000000,
     "umbrella_with_subdomain": 703925,
-    "added_legitimate": 14770,
-    "added_registrable_domains": 5661,
+    "added_legitimate": 14780,
+    "added_registrable_domains": 5663,
     "top_added_registrable_domains": {
+      "office.com": 5,
       "digicert.com": 5,
       "icloud.com": 5,
       "scorecardresearch.com": 5,
+      "adobe.com": 5,
       "opendns.com": 5,
       "stackadapt.com": 5,
       "amazon.com": 5,
       "tapad.com": 5,
-      "onetrust.com": 5,
-      "media.net": 5,
-      "qualtrics.com": 5
+      "onetrust.com": 5
+    },
+    "brand_domains": 455,
+    "dropped_platform_phishing": 44,
+    "added_brand_legitimate": 5100,
+    "top_brand_domains": {
+      "microsoft.com": 100,
+      "google.com": 100,
+      "live.com": 100,
+      "office.net": 100,
+      "googleusercontent.com": 100,
+      "apple.com": 100,
+      "office.com": 100,
+      "facebook.com": 100,
+      "outlook.com": 100,
+      "whatsapp.net": 100
     },
     "rows_before": 219036,
-    "rows_after": 233806,
-    "legitimate_after": 149562,
-    "phishing_after": 84244,
-    "pct_phishing_after": 36.03,
+    "rows_after": 238872,
+    "legitimate_after": 154672,
+    "phishing_after": 84200,
+    "pct_phishing_after": 35.25,
     "pct_legitimate_with_subdomain_before": 2.81,
-    "pct_legitimate_with_subdomain_after": 12.41,
-    "pct_phishing_with_subdomain": 32.09,
+    "pct_legitimate_with_subdomain_after": 15.3,
+    "pct_phishing_with_subdomain": 32.06,
     "sample_added": [
-      "cacerts.geotrust.com",
-      "url6380.news.pitchbook.com",
-      "thumb.viva.co.id",
-      "emailsystem.jdsupra.com",
-      "downloadr2.apkmirror.com",
-      "thumbs4.imagebam.com",
-      "doctrack.fda.gov.ph",
-      "analytics66.techsmith.com",
-      "sgtm.skylark.co.jp",
-      "login.customerportal.iqvia.com",
-      "my.arval.com",
-      "click.guestreservations.com",
-      "app.amilia.com",
-      "ltfl.librarything.com",
-      "app.fooda.com"
+      "gtm.jfrog.com",
+      "jbxcloud.joesecurity.org",
+      "www-uw.umslb.s.uw.edu",
+      "eng.uci.edu",
+      "md.safra.com.br",
+      "katalog.uni-konstanz.de",
+      "forums.stardewvalley.net",
+      "accesdc.mouv.desjardins.com",
+      "images.etrailer.com",
+      "fotografias.lasexta.com",
+      "cmp.bunte.de",
+      "static.startribune.com",
+      "rat.rakuten.co.jp",
+      "hapi.hmhco.com",
+      "prod.pixellot.tv"
     ]
   },
   "output": {
-    "file": "combined_ds20261128_003222.csv",
-    "sha256": "ce230f3113232be8a082b02d62aea4db910a511c7c6c6ffffa3f86749c22cab3"
+    "file": "combined_ds20261130_205218.csv",
+    "sha256": "84b53aa5c79bd87dc6c831084df443d0ae7d0bfd5f169616aa95a515d318cb2a"
   }
 }

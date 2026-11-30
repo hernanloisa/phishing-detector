@@ -2,7 +2,14 @@
 
 import pandas as pd
 
-from analysis.add_umbrella import normalize_names, select_subdomains
+from analysis.add_umbrella import (
+    brand_domains,
+    drop_platform_phishing,
+    normalize_names,
+    select_brand_subdomains,
+    select_subdomains,
+)
+
 from core.dataset import COLUMNS, build
 
 BASE, _ = build(
@@ -46,3 +53,28 @@ def test_per_domain_limit_keeps_the_most_popular():
     urls = _umbrella(["a.google.com", "b.google.com", "c.google.com", "d.example.org"])
     out = select_subdomains(urls, BASE, per_domain=2)
     assert sorted(out["hostname"]) == ["a.google.com", "b.google.com", "d.example.org"]
+
+
+def test_brand_domains_need_a_brand_label_and_their_own_entry():
+    urls = _umbrella(["google.com", "mail.google.com", "login.microsoftonline.com",
+                   "microsoftonline.com", "apps.pineapple.com", "pineapple.com",
+                   "x.paypal.com"])
+    # paypal.com itself is not in the list, pineapple's label is not a brand.
+    assert brand_domains(urls) == {"google.com", "microsoftonline.com"}
+
+
+def test_platform_phishing_is_dropped_only_on_brand_domains():
+    base, _ = build(pd.Series(["http://docs.google.com/forms/x", "http://evil-login.xyz/a",
+                               "https://www.example.org"]),
+                    pd.Series([1, 1, 0]), source="test")
+    clean = drop_platform_phishing(base, {"google.com"})
+    assert set(clean["hostname"]) == {"evil-login.xyz", "example.org"}
+
+
+def test_brand_subdomains_are_capped_and_skip_known_hosts():
+    urls = _umbrella(["google.com", "a.google.com", "b.google.com", "c.google.com",
+                   "microsoftonline.com", "login.microsoftonline.com"])
+    out = select_brand_subdomains(urls, {"a.google.com"}, {"google.com", "microsoftonline.com"},
+                                  per_domain=1)
+    assert sorted(out["hostname"]) == ["b.google.com", "login.microsoftonline.com"]
+    assert (out["source"] == "umbrella_brand").all() and (out["is_phishing"] == 0).all()
