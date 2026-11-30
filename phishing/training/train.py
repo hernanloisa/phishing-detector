@@ -35,6 +35,7 @@ from core.controls import load_cases
 from core.features import FEATURE_COLUMNS, extract_frame
 from core.split import SEED, grouped_split
 from training.models import DEFAULT_PARAMS, build_model
+from training.registry import REGISTRY_DIR, save_version
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 PROCESSED_DIR = REPO_ROOT / "data" / "processed"
@@ -130,8 +131,19 @@ def print_results(result: dict) -> None:
     print(f"controls: {'PASSED' if controls['passed'] else 'FAILED'} (mandatory: {controls['mandatory_group']})")
     for name, g in controls["groups"].items():
         print(f"    {name:17} {g['correct']}/{g['cases']} correct, {g['pct_flagged']}% flagged")
-        for metrics in g["mistakes"]:
-            print(f"        mistake: {metrics['hostname']} (score {metrics['score']})")
+        for mistake  in g["mistakes"]:
+            print(f"        mistake: {mistake ['hostname']} (score {mistake ['score']})")
+
+
+def print_comparison(comparison: dict) -> None:
+    if comparison["previous_version"] is None:
+        print("comparison: first version, nothing to compare with")
+        return
+    
+    note = "" if comparison["same_dataset"] else " (WARNING: different dataset, not comparable)"
+    print(f"comparison with {comparison['previous_version']} ({comparison['previous_algorithm']}){note}:")
+    print(f"    test deltas: {comparison['test_deltas']}")
+    print(f"    improved F1: {comparison['improved_f1']} | controls passed: {comparison['controls_passed']}")
 
 
 def main() -> None:
@@ -139,16 +151,24 @@ def main() -> None:
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.add_argument("--algorithm", choices=sorted(DEFAULT_PARAMS), default="logreg")
-    parser.add_argument("--params", type=json.loads, default=None,
-                        help='JSON overriding the default hyperparameters')
+    parser.add_argument("--params", type=json.loads, default=None, help="JSON overriding the default hyperparameters")
     parser.add_argument("--dataset", type=Path, help="default: latest combined_ds*.csv")
+    parser.add_argument("--registry", type=Path, default=REGISTRY_DIR)
+    parser.add_argument("--no-save", action="store_true", help="train and print, save nothing")
     args = parser.parse_args()
 
     path = args.dataset or latest_dataset()
     print(f"Dataset: {path}")
     dataframe = pd.read_csv(path, keep_default_na=False)
-    _, results = train(dataframe, args.algorithm, args.params)
+    model, results = train(dataframe, args.algorithm, args.params)
     print_results(results)
+    if args.no_save:
+        return
+
+    metadata = save_version(model, results, dataset_path=path, registry=args.registry)
+    print(f"\nSaved version {metadata['version']} "
+          f"({metadata['model_file']['size_kb']} KB) in {args.registry / metadata['version']}")
+    print_comparison(metadata["comparison"])
 
 
 if __name__ == "__main__":

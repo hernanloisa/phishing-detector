@@ -23,3 +23,6 @@ datos/
 
 # TFI: local dataset copies (the source of truth is Cloud Storage, never git)
 data/
+
+# TFI: local model registry (models can be large; the cloud copy lives in Cloud Storage)
+registry/
