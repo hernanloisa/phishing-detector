@@ -77,18 +77,34 @@ La invariancia muestra el riesgo: un sitio legítimo con `mail.`, `ayuda.` o `ca
 
 Los atacantes usan estas plataformas porque crear un sitio es gratis, rápido y viene con HTTPS. Pero también alojan muchísimas aplicaciones legítimas que no están en un ranking de sitios populares. Un modelo entrenado con este dataset aprendería "está en Firebase → phishing".
 
-### 5.3 Plan
+### 5.3 Corrección del sesgo de subdominios: Cisco Umbrella
 
-Los dos sesgos no se resuelven con código sino con **datos**: hace falta sumar ejemplos legítimos **con subdominios** y **alojados en plataformas compartidas**, que PhiUSIIL no tiene.
+**Fuente elegida:** la [Cisco Umbrella Popularity List](https://umbrella-static.s3-us-west-1.amazonaws.com/index.html), el millón de nombres más consultados en el DNS de Cisco. Este set de datos a diferencia de otros rankings, incluye subdominios. Se usa la lista del 25/11/2026 (archivo histórico, para que el dataset sea reproducible). La página no indica licencia: se usa con fines académicos y citando la fuente.
 
-Requisitos para la fuente que se agregue:
-- que sea abierta y de uso permitido para investigación;
-- que incluya nombres completos con subdominios, no solo dominios principales;
-- que no se superponga con las fuentes de phishing (un dominio que aparezca en ambas se descarta, igual que en la sección 6).
+**Cuidado:** Umbrella mide tráfico DNS, no legitimidad. El 80 % de sus nombres tiene tres o más partes, y muchos son técnicos (CDN, APIs, publicidad). Por eso no se toma cualquier nombre.
 
-La fuente concreta se elige y se documenta en la etapa 2, después de verificar su disponibilidad.
+**Selección** (`phishing/analysis/add_umbrella.py`):
+- solo subdominios de dominios que ya son **legítimos en PhiUSIIL** (por ejemplo `mail.google.com`, porque `google.com` es legítimo): el dominio padre respalda la etiqueta;
+- se excluye cualquier hostname o dominio con phishing;
+- como máximo **5 por dominio**, los más populares según Umbrella, para que unos pocos sitios grandes (`webex.com` tenía 9.611 candidatos) no dominen;
+- **sin filtrar por la forma del nombre** (largo, números): eso crearía un atajo nuevo, "subdominio simple → legítimo".
 
-Independientemente de los datos, la **prueba de invariancia de estructura** queda como **control obligatorio** del modelo: ninguna versión se promueve si marca como phishing la mayoría de los subdominios legítimos de control.
+**Resultado:** se suman 14.770 legítimos de 5.661 dominios. El dataset combinado tiene 233.806 hostnames (36 % phishing).
+
+| | Antes | Después |
+|---|---:|---:|
+| Legítimas con subdominio | 2,81 % | 12,41 % |
+| Phishing con subdominio | 32,09 % | 32,09 % |
+| Precisión del atajo de estructura | 87,71 % | 59,93 % |
+| Ventaja del atajo sobre la referencia | +10,6 puntos | +3,9 puntos |
+
+Tener subdominio pasó de ser casi una prueba de phishing (9 de cada 10) a una pista (6 de cada 10). La invariancia del atajo sigue cerca del 100 % porque un modelo de una sola variable funciona como un interruptor: mientras más de la mitad de los hostnames con subdominio sean phishing, los marca a todos. Esa prueba es demasiado gruesa para medir una mejora parcial; la precisión sí la muestra.
+
+**Por qué no se sumaron más:** en el mundo real el phishing sí usa más subdominios, así que es una señal genuina. El objetivo no es anularla, sino que no decida sola. El control definitivo se aplica al **modelo real**: ninguna versión se promueve si marca como phishing la mayoría de los subdominios legítimos de control.
+
+### 5.4 Sesgo de hosting gratuito: sin corrección por datos
+
+Umbrella tiene solo 24 nombres en plataformas como `pages.dev`, `herokuapp.com` o `blogspot.com`, y todos son servidores técnicos, no aplicaciones. Este sesgo no se puede corregir con esa fuente. Se trata en el diseño de las features y queda como limitación documentada. Parte del sesgo es real: los atacantes usan mucho estas plataformas. El riesgo es que el modelo lo exagere y marque cualquier sitio alojado ahí.
 
 ## 6. Limpieza de datos
 

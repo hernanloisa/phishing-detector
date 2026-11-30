@@ -1,0 +1,109 @@
+{
+  "dataset": "combined_ds20261130_205218.csv",
+  "params": {
+    "n_estimators": 300,
+    "learning_rate": 0.1,
+    "num_leaves": 31
+  },
+  "variants": {
+    "all features": {
+      "dropped": [],
+      "train_seconds": 3.84,
+      "test": {
+        "rows": 47772,
+        "accuracy": 0.8499,
+        "precision": 0.8913,
+        "recall": 0.6541,
+        "f1": 0.7545,
+        "roc_auc": 0.8837,
+        "confusion_matrix": {
+          "tn": 29588,
+          "fp": 1344,
+          "fn": 5825,
+          "tp": 11015
+        }
+      },
+      "controls_correct": 36,
+      "controls_cases": 36,
+      "controls_passed": true,
+      "delta_f1": 0.0
+    },
+    "without tld": {
+      "dropped": [
+        "tld"
+      ],
+      "train_seconds": 1.93,
+      "test": {
+        "rows": 47772,
+        "accuracy": 0.8052,
+        "precision": 0.8474,
+        "recall": 0.5457,
+        "f1": 0.6638,
+        "roc_auc": 0.8142,
+        "confusion_matrix": {
+          "tn": 29277,
+          "fp": 1655,
+          "fn": 7651,
+          "tp": 9189
+        }
+      },
+      "controls_correct": 35,
+      "controls_cases": 36,
+      "controls_passed": true,
+      "delta_f1": -0.0907
+    },
+    "without digits": {
+      "dropped": [
+        "n_digits",
+        "digit_ratio",
+        "max_digit_run"
+      ],
+      "train_seconds": 3.18,
+      "test": {
+        "rows": 47772,
+        "accuracy": 0.811,
+        "precision": 0.8761,
+        "recall": 0.5401,
+        "f1": 0.6683,
+        "roc_auc": 0.8643,
+        "confusion_matrix": {
+          "tn": 29646,
+          "fp": 1286,
+          "fn": 7744,
+          "tp": 9096
+        }
+      },
+      "controls_correct": 36,
+      "controls_cases": 36,
+      "controls_passed": true,
+      "delta_f1": -0.0862
+    },
+    "without tld or digits": {
+      "dropped": [
+        "tld",
+        "n_digits",
+        "digit_ratio",
+        "max_digit_run"
+      ],
+      "train_seconds": 2.42,
+      "test": {
+        "rows": 47772,
+        "accuracy": 0.7577,
+        "precision": 0.8024,
+        "recall": 0.4148,
+        "f1": 0.5469,
+        "roc_auc": 0.7811,
+        "confusion_matrix": {
+          "tn": 29212,
+          "fp": 1720,
+          "fn": 9854,
+          "tp": 6986
+        }
+      },
+      "controls_correct": 35,
+      "controls_cases": 36,
+      "controls_passed": true,
+      "delta_f1": -0.2076
+    }
+  }
+}

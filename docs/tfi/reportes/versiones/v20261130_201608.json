@@ -1,0 +1,238 @@
+{
+  "version": "v20261130_201608",
+  "created_at": "2026-11-30T20:16:08+00:00",
+  "dataset": {
+    "file": "combined_ds20261128_003222.csv",
+    "sha256": "ce230f3113232be8a082b02d62aea4db910a511c7c6c6ffffa3f86749c22cab3"
+  },
+  "features": {
+    "columns": [
+      "name_length",
+      "domain_label_length",
+      "subdomain_length",
+      "n_subdomains",
+      "n_hyphens",
+      "n_digits",
+      "digit_ratio",
+      "max_digit_run",
+      "domain_label_entropy",
+      "vowel_ratio",
+      "n_suspicious_words",
+      "brand_in_name",
+      "brand_not_registrable",
+      "is_ip",
+      "is_punycode",
+      "tld"
+    ],
+    "brands": 49,
+    "official_labels": 13,
+    "suspicious_words": 14
+  },
+  "control_cases": {
+    "file": "control_cases.csv",
+    "sha256": "836085e759abd5db559afc367233b7a13468efd2126c59b36c081a356e801a24"
+  },
+  "model_file": {
+    "file": "model.joblib",
+    "size_kb": 50087.8
+  },
+  "results": {
+    "algorithm": "random_forest",
+    "params": {
+      "n_estimators": 100,
+      "max_depth": null,
+      "min_samples_leaf": 5
+    },
+    "seed": 42,
+    "threshold": 0.5,
+    "rows": {
+      "total": 233802,
+      "excluded_control_hostnames": 4,
+      "train": 187042,
+      "test": 46760
+    },
+    "timings": {
+      "features_seconds": 3.4,
+      "split_seconds": 25.2,
+      "train_seconds": 23.89,
+      "predict_seconds": 1.1,
+      "predict_ms_per_hostname": 0.0047
+    },
+    "train": {
+      "rows": 187042,
+      "accuracy": 0.8479,
+      "precision": 0.8942,
+      "recall": 0.6553,
+      "f1": 0.7564,
+      "roc_auc": 0.8927,
+      "confusion_matrix": {
+        "tn": 114424,
+        "fp": 5226,
+        "fn": 23227,
+        "tp": 44165
+      }
+    },
+    "test": {
+      "rows": 46760,
+      "accuracy": 0.8325,
+      "precision": 0.8781,
+      "recall": 0.6213,
+      "f1": 0.7277,
+      "roc_auc": 0.8688,
+      "confusion_matrix": {
+        "tn": 28459,
+        "fp": 1453,
+        "fn": 6381,
+        "tp": 10467
+      }
+    },
+    "test_hard_cases": {
+      "rows": 36,
+      "accuracy": 0.7778,
+      "precision": 1.0,
+      "recall": 0.7037,
+      "f1": 0.8261,
+      "roc_auc": 0.8642,
+      "confusion_matrix": {
+        "tn": 9,
+        "fp": 0,
+        "fn": 8,
+        "tp": 19
+      }
+    },
+    "controls": {
+      "threshold": 0.5,
+      "groups": {
+        "legit_subdomain": {
+          "cases": 18,
+          "correct": 14,
+          "pct_flagged": 22.22,
+          "mistakes": [
+            {
+              "hostname": "login.microsoftonline.com",
+              "score": 0.5909
+            },
+            {
+              "hostname": "outlook.office365.com",
+              "score": 0.6992
+            },
+            {
+              "hostname": "secure05b.chase.com",
+              "score": 0.7526
+            },
+            {
+              "hostname": "onlinebanking.bancogalicia.com.ar",
+              "score": 0.763
+            }
+          ]
+        },
+        "legit_bare": {
+          "cases": 8,
+          "correct": 7,
+          "pct_flagged": 12.5,
+          "mistakes": [
+            {
+              "hostname": "mercadolibre.com.ar",
+              "score": 0.506
+            }
+          ]
+        },
+        "phishing_pattern": {
+          "cases": 10,
+          "correct": 10,
+          "pct_flagged": 100.0,
+          "mistakes": []
+        }
+      },
+      "mandatory_group": "legit_subdomain",
+      "passed": true
+    },
+    "cross_validation": {
+      "folds": 5,
+      "scoring": "f1",
+      "grid": {
+        "n_estimators": [
+          100
+        ],
+        "max_depth": [
+          null,
+          20
+        ],
+        "min_samples_leaf": [
+          1,
+          5
+        ]
+      },
+      "seconds": 362.34,
+      "table": [
+        {
+          "params": {
+            "max_depth": null,
+            "min_samples_leaf": 1,
+            "n_estimators": 100
+          },
+          "mean_f1": 0.7206,
+          "std_f1": 0.0119,
+          "mean_recall": 0.6331,
+          "mean_precision": 0.8365,
+          "mean_fit_seconds": 36.9
+        },
+        {
+          "params": {
+            "max_depth": null,
+            "min_samples_leaf": 5,
+            "n_estimators": 100
+          },
+          "mean_f1": 0.7309,
+          "std_f1": 0.0118,
+          "mean_recall": 0.6288,
+          "mean_precision": 0.8728,
+          "mean_fit_seconds": 17.03
+        },
+        {
+          "params": {
+            "max_depth": 20,
+            "min_samples_leaf": 1,
+            "n_estimators": 100
+          },
+          "mean_f1": 0.703,
+          "std_f1": 0.0174,
+          "mean_recall": 0.5755,
+          "mean_precision": 0.9038,
+          "mean_fit_seconds": 7.85
+        },
+        {
+          "params": {
+            "max_depth": 20,
+            "min_samples_leaf": 5,
+            "n_estimators": 100
+          },
+          "mean_f1": 0.7035,
+          "std_f1": 0.0177,
+          "mean_recall": 0.5816,
+          "mean_precision": 0.8909,
+          "mean_fit_seconds": 6.11
+        }
+      ],
+      "best_params": {
+        "max_depth": null,
+        "min_samples_leaf": 5,
+        "n_estimators": 100
+      }
+    }
+  },
+  "comparison": {
+    "previous_version": "v20261130_181235",
+    "previous_algorithm": "logreg",
+    "same_dataset": true,
+    "test_deltas": {
+      "accuracy": 0.0058,
+      "precision": -0.0015,
+      "recall": 0.02,
+      "f1": 0.0134,
+      "roc_auc": 0.007
+    },
+    "improved_f1": true,
+    "controls_passed": true
+  }
+}

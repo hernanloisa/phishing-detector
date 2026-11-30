@@ -1,0 +1,59 @@
+{
+  "generated_at": "2026-11-28T00:38:27+00:00",
+  "before (PhiUSIIL)": {
+    "features": [
+      "n_subdomains"
+    ],
+    "train_rows": 175228,
+    "test_rows": 43808,
+    "majority_class_baseline": 0.6154,
+    "test": {
+      "accuracy": 0.7211,
+      "precision_phishing": 0.8771,
+      "recall_phishing": 0.3198,
+      "f1_phishing": 0.4687,
+      "confusion_matrix": {
+        "legitimate_ok (TN)": 26204,
+        "false_alarms (FP)": 755,
+        "missed_phishing (FN)": 11461,
+        "phishing_detected (TP)": 5388
+      }
+    },
+    "legitimate_test_hosts": 26959,
+    "pct_legitimate_flagged_as_phishing": {
+      "original (host)": 2.8,
+      "mail.host": 99.96,
+      "ayuda.host": 99.96,
+      "campus.host": 99.96
+    },
+    "file": "domains_ds20261127_221732.csv"
+  },
+  "after (PhiUSIIL + Umbrella)": {
+    "features": [
+      "n_subdomains"
+    ],
+    "train_rows": 187044,
+    "test_rows": 46762,
+    "majority_class_baseline": 0.6397,
+    "test": {
+      "accuracy": 0.6783,
+      "precision_phishing": 0.5993,
+      "recall_phishing": 0.3239,
+      "f1_phishing": 0.4205,
+      "confusion_matrix": {
+        "legitimate_ok (TN)": 26264,
+        "false_alarms (FP)": 3649,
+        "missed_phishing (FN)": 11392,
+        "phishing_detected (TP)": 5457
+      }
+    },
+    "legitimate_test_hosts": 29913,
+    "pct_legitimate_flagged_as_phishing": {
+      "original (host)": 12.2,
+      "mail.host": 99.98,
+      "ayuda.host": 99.98,
+      "campus.host": 99.98
+    },
+    "file": "combined_ds20261128_003222.csv"
+  }
+}

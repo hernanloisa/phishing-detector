@@ -22,12 +22,15 @@ Lo marcado como *adaptar* ya existe en el template de la cátedra y se ajusta al
 - [x] 1.10 Atajos en el `Makefile` y Pull Request de la etapa
 
 ## Etapa 2 — Modelo y servicio de entrenamiento (C 2.2, 2.3)
-- [ ] Features léxicas del dominio
-- [ ] Split train/test agrupado por dominio registrable
-- [ ] v1 Regresión Logística, v2 Random Forest, v3 LightGBM, con validación cruzada
-- [ ] Métricas en train y test, tiempo de entrenamiento, comparación con la versión anterior
-- [ ] Versionado `vYYYYMMDD_HHMMSS` con `model.joblib` y `metadata.json`
-- [ ] Set fijo de casos de control
+- [x] Features léxicas del dominio
+- [x] Split train/test agrupado por dominio registrable
+- [x] v1 Regresión Logística, v2 Random Forest, v3 LightGBM, con validación cruzada
+- [x] Métricas en train y test, tiempo de entrenamiento, comparación con la versión anterior
+- [x] Versionado `vYYYYMMDD_HHMMSS` con `model.joblib` y `metadata.json`
+- [x] Set fijo de casos de control
+- [x] Corrección de datos: subdominios legítimos de marcas (Umbrella) y exclusión del phishing alojado en plataformas
+- [x] Análisis de umbral, importancia de features y ablación
+- [x] Documento de decisiones `docs/tfi/02-modelo.md`
 
 ## Etapa 3 — API de servicio (C 2.1, P) — *adaptar* `model/serve.py`
 - [ ] `POST /v1/check`, `/healthz`, `/metrics`

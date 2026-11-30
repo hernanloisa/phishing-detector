@@ -1,0 +1,95 @@
+{
+  "chosen": "v20261130_211552",
+  "thresholds": [
+    {
+      "threshold": 0.2,
+      "precision": 0.6193,
+      "recall": 0.8223,
+      "f1": 0.7065,
+      "false_alarms": 8511,
+      "missed_phishing": 2992
+    },
+    {
+      "threshold": 0.25,
+      "precision": 0.7075,
+      "recall": 0.7702,
+      "f1": 0.7375,
+      "false_alarms": 5363,
+      "missed_phishing": 3870
+    },
+    {
+      "threshold": 0.3,
+      "precision": 0.7464,
+      "recall": 0.746,
+      "f1": 0.7462,
+      "false_alarms": 4268,
+      "missed_phishing": 4277
+    },
+    {
+      "threshold": 0.35,
+      "precision": 0.8006,
+      "recall": 0.7154,
+      "f1": 0.7556,
+      "false_alarms": 3000,
+      "missed_phishing": 4793
+    },
+    {
+      "threshold": 0.4,
+      "precision": 0.8351,
+      "recall": 0.6922,
+      "f1": 0.757,
+      "false_alarms": 2301,
+      "missed_phishing": 5184
+    },
+    {
+      "threshold": 0.45,
+      "precision": 0.8635,
+      "recall": 0.6729,
+      "f1": 0.7564,
+      "false_alarms": 1791,
+      "missed_phishing": 5508
+    },
+    {
+      "threshold": 0.5,
+      "precision": 0.8913,
+      "recall": 0.6541,
+      "f1": 0.7545,
+      "false_alarms": 1344,
+      "missed_phishing": 5825
+    },
+    {
+      "threshold": 0.55,
+      "precision": 0.9129,
+      "recall": 0.6369,
+      "f1": 0.7504,
+      "false_alarms": 1023,
+      "missed_phishing": 6114
+    },
+    {
+      "threshold": 0.6,
+      "precision": 0.93,
+      "recall": 0.6219,
+      "f1": 0.7454,
+      "false_alarms": 788,
+      "missed_phishing": 6367
+    }
+  ],
+  "importance": {
+    "tld": 33.82,
+    "n_digits": 32.72,
+    "name_length": 6.19,
+    "n_hyphens": 5.36,
+    "subdomain_length": 3.91,
+    "brand_in_name": 3.75,
+    "brand_not_registrable": 3.21,
+    "vowel_ratio": 3.03,
+    "domain_label_length": 2.85,
+    "domain_label_entropy": 2.83,
+    "n_suspicious_words": 1.04,
+    "digit_ratio": 0.6,
+    "n_subdomains": 0.46,
+    "max_digit_run": 0.2,
+    "is_punycode": 0.03,
+    "is_ip": 0.0
+  }
+}
