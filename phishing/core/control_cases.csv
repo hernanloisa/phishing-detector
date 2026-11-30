@@ -1,0 +1,37 @@
+group,hostname,expected,note
+legit_subdomain,mail.google.com,0,Gmail web
+legit_subdomain,accounts.google.com,0,Google login
+legit_subdomain,drive.google.com,0,
+legit_subdomain,login.microsoftonline.com,0,Microsoft login
+legit_subdomain,outlook.office365.com,0,
+legit_subdomain,web.whatsapp.com,0,
+legit_subdomain,support.apple.com,0,
+legit_subdomain,appleid.apple.com,0,Apple ID login
+legit_subdomain,help.netflix.com,0,
+legit_subdomain,aws.amazon.com,0,
+legit_subdomain,docs.github.com,0,
+legit_subdomain,en.wikipedia.org,0,
+legit_subdomain,secure05b.chase.com,0,"bank subdomain with ""secure"""
+legit_subdomain,onlinebanking.bancogalicia.com.ar,0,home banking
+legit_subdomain,auth.afip.gob.ar,0,AFIP login
+legit_subdomain,ayuda.mercadolibre.com.ar,0,
+legit_subdomain,frba.utn.edu.ar,0,university faculty
+legit_subdomain,fi.uba.ar,0,university faculty
+legit_bare,google.com,0,
+legit_bare,paypal.com,0,
+legit_bare,wikipedia.org,0,
+legit_bare,mercadolibre.com.ar,0,
+legit_bare,bancogalicia.com.ar,0,
+legit_bare,afip.gob.ar,0,
+legit_bare,uba.ar,0,
+legit_bare,argentina.gob.ar,0,
+phishing_pattern,login.paypal.com.verify-account.xyz,1,brand in the subdomain
+phishing_pattern,paypal-secure-login.com,1,combosquatting
+phishing_pattern,galicia-seguridad.xyz,1,combosquatting (Argentine bank)
+phishing_pattern,mercadopago-verificar.com,1,combosquatting
+phishing_pattern,appleid-unlock-support.top,1,combosquatting with suspicious words
+phishing_pattern,secure-login.bbva-ar-update.online,1,brand inside another domain
+phishing_pattern,microsoft-office365-verify.web.app,1,brand on shared hosting
+phishing_pattern,afip-devolucion-online.com,1,government impersonation
+phishing_pattern,v2cde1b0d66c767a23cfb34c14552836d3.ws,1,random-looking name
+phishing_pattern,account-update-billing7731.info,1,suspicious words and digits
