@@ -8,6 +8,7 @@ Every model is a Pipeline: the feature encoding travels inside the saved model, 
 
 from __future__ import annotations
 
+from lightgbm import LGBMClassifier
 from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
@@ -21,6 +22,7 @@ MIN_TLD_COUNT = 50
 DEFAULT_PARAMS = {
     "logreg": {"C": 1.0, "max_iter": 1000},
     "random_forest": {"n_estimators": 200, "max_depth": None, "min_samples_leaf": 1},
+    "lightgbm": {"n_estimators": 300, "learning_rate": 0.1, "num_leaves": 31},
 }
 
 
@@ -41,5 +43,10 @@ def build_model(algorithm: str, params: dict | None = None, seed: int = 42) -> P
         classifier = LogisticRegression(random_state=seed, **p)
         return Pipeline([("encode", _encoder(scale_numeric=True)), ("classify", classifier)])
     
-    classifier = RandomForestClassifier(random_state=seed, n_jobs=-1, **p)
+    if algorithm == "random_forest":
+        classifier = RandomForestClassifier(random_state=seed, n_jobs=-1, **p)
+    else:
+        # Gradient boosting: trees are built one after another, each one
+        # correcting the errors of the previous ones. verbose=-1 keeps it quiet.
+        classifier = LGBMClassifier(random_state=seed, n_jobs=-1, verbose=-1, **p)
     return Pipeline([("encode", _encoder(scale_numeric=False)), ("classify", classifier)])

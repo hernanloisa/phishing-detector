@@ -35,6 +35,8 @@ PARAM_GRIDS = {
     "logreg": {"C": [0.1, 1.0, 10.0]},
     "random_forest": {"n_estimators": [100], "max_depth": [None, 20],
                       "min_samples_leaf": [1, 5]},
+    "lightgbm": {"n_estimators": [300], "learning_rate": [0.05, 0.1],
+                 "num_leaves": [31, 127]},
 }
 
 

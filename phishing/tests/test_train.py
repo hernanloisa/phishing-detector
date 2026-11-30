@@ -29,9 +29,9 @@ def dataset():
     return dataframe
 
 
-@pytest.mark.parametrize("algorithm", ["logreg", "random_forest"])
+@pytest.mark.parametrize("algorithm", ["logreg", "random_forest", "lightgbm"])
 def test_train_returns_model_and_results(dataset, algorithm):
-    params = {"n_estimators": 10} if algorithm == "random_forest" else None
+    params = {"n_estimators": 10} if algorithm in ("random_forest", "lightgbm") else None
     model, results = train(dataset, algorithm, params)
     assert results["rows"]["excluded_control_hostnames"] == 2
     assert results["rows"]["train"] + results["rows"]["test"] == results["rows"]["total"]
