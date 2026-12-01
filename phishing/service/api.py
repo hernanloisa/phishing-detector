@@ -31,7 +31,8 @@ import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Response
+from fastapi import Depends, FastAPI, HTTPException, Response
+from fastapi.security import APIKeyHeader
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Gauge, Histogram, generate_latest
 from pydantic import BaseModel, Field
 
@@ -48,6 +49,9 @@ REQUEST_SECONDS = Histogram("phishing_check_request_seconds", "Latency of POST /
 BATCH_SIZE = Histogram("phishing_check_batch_size", "Domains per request",buckets=[1, 5, 10, 50, 100, 500, 1000])
 SCORES = Histogram("phishing_score", "Scores served (to watch for drift)",buckets=[0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0])
 MODEL_INFO = Gauge("phishing_model_info", "Model version being served", ["version"])
+
+# Declared as a security scheme so /docs shows the "Authorize" button.
+API_KEY_HEADER = APIKeyHeader(name="X-API-Key", auto_error=False)
 
 
 class CheckRequest(BaseModel):
@@ -95,7 +99,7 @@ def create_app(version: str | None = None, registry: Path | None = None,
             raise HTTPException(503, "model not loaded yet, check /healthz and the logs")
         return state["predictor"]
 
-    def authenticate(x_api_key: str | None = Header(default=None)) -> str:
+    def authenticate(x_api_key: str | None = Depends(API_KEY_HEADER)) -> str:
         client = client_for(x_api_key, keys)
         if client is None:
             REQUESTS.labels(client="unknown", status="401").inc()
