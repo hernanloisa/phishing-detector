@@ -147,7 +147,7 @@ PHISHING_PY := uv run --python $(PYTHON) --with-requirements requirements.txt --
 .PHONY: test-phishing phishing-data phishing-explore phishing-bias phishing-report phishing-dataset phishing-stage1
 
 test-phishing: ## pytest of the phishing service (TFI)
-	cd phishing && $(PHISHING_PY) --with pytest pytest -q
+	cd phishing && $(PHISHING_PY) --with pytest --with httpx pytest -q
 
 phishing-data: ## TFI stage 1: download PhiUSIIL with ucimlrepo into data/raw/
 	cd phishing && $(PHISHING_PY) python -m analysis.download_dataset
@@ -191,3 +191,10 @@ phishing-ablation: ## TFI stage 2: retrain without tld / digit features and comp
 	cd phishing && $(PHISHING_PY) python -m analysis.ablation
 
 phishing-stage2: test-phishing phishing-combine phishing-structure phishing-tune phishing-model-report phishing-ablation ## TFI stage 2: everything after the Umbrella download
+
+# Stage 3: the API, with an explicit model version (never "latest").
+.PHONY: phishing-serve
+
+phishing-serve: ## TFI stage 3: run the API (make phishing-serve MODEL_VERSION=v... API_KEYS=name=key)
+	@test -n "$(MODEL_VERSION)" -a -n "$(API_KEYS)" || { echo "usage: make phishing-serve MODEL_VERSION=v20261130_211552 API_KEYS=dev=dev-key"; exit 1; }
+	cd phishing && MODEL_VERSION=$(MODEL_VERSION) API_KEYS=$(API_KEYS) $(PHISHING_PY) python -m service.api
