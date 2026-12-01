@@ -1,0 +1,32 @@
+# TFI stage 4: PostgreSQL for local development and tests of the phishing service.
+# In the cluster the same database runs as a StatefulSet (Helm chart, stage 4/7).
+#
+#   export POSTGRES_PASSWORD=...        # any local password, never committed
+#   docker compose -f compose/docker-compose.phishing.yml up -d --wait
+#   docker compose -f compose/docker-compose.phishing.yml down      # keeps the data
+#   docker compose -f compose/docker-compose.phishing.yml down -v   # ALSO deletes the data
+#
+# PG_PORT changes the port on your machine if 5432 is already taken.
+name: phishing
+
+services:
+  postgres:
+    image: postgres:18.7-alpine
+    environment:
+      POSTGRES_DB: phishing
+      POSTGRES_USER: phishing
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?export POSTGRES_PASSWORD first}
+    ports:
+      - "127.0.0.1:${PG_PORT:-5432}:5432"  # only from this machine, not the network
+    volumes:
+      # Since PostgreSQL 18 the image keeps its data under /var/lib/postgresql/18/
+      - phishing-pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "phishing", "-d", "phishing"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+    restart: unless-stopped
+
+volumes:
+  phishing-pgdata:
