@@ -33,10 +33,11 @@ Lo marcado como *adaptar* ya existe en el template de la cátedra y se ajusta al
 - [x] Documento de decisiones `docs/tfi/02-modelo.md`
 
 ## Etapa 3 — API de servicio (C 2.1, P) — *adaptar* `model/serve.py`
-- [ ] `POST /v1/check`, `/healthz`, `/metrics`
-- [ ] Validación de entrada y manejo de errores
-- [ ] API key por cliente y límite de pedidos
-- [ ] Listado de versiones y cambio de versión activa
+- [x] `POST /v1/check`, `/healthz`, `/metrics`
+- [x] Validación de entrada y manejo de errores
+- [x] API key por cliente y límite de pedidos
+- [x] Listado de versiones (`GET /v1/versions`); la versión activa se cambia con `MODEL_VERSION` y un rollout, nunca `latest` (ver `03-api.md`, sección 7)
+- [x] Contrato de la API y política ante fallas `docs/tfi/03-api.md`
 
 ## Etapa 4 — Base de datos (C 2.4, P)
 - [ ] PostgreSQL como StatefulSet (chart de Helm)
