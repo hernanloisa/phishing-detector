@@ -17,6 +17,8 @@ Configuration (environment variables, nothing hardcoded):
   RATE_LIMIT_PER_MINUTE  domains per minute per client and replica (60000)
   DATABASE_URL       PostgreSQL where every scored domain is stored (a Secret); empty = do not store (local development)
   DB_TIMEOUT         seconds to wait for a database connection (2)
+  STREAM_SAMPLE_RATE share of the stream's NOT flagged domains that is stored
+                     too (0.01): a random sample of the real CT population
   PORT               8080
 
 The model is loaded once, at startup. If it cannot be loaded the process stays up with /healthz in 503 and the cause in the log, so Kubernetes does not send
@@ -33,6 +35,7 @@ Usage (from the phishing/ folder):
 from __future__ import annotations
 
 import os
+import random
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -88,7 +91,8 @@ def create_app(version: str | None = None, registry: Path | None = None,
                default_threshold: float | None = None, max_batch: int | None = None,
                api_keys: dict[str, str] | None = None,
                rate_limit_per_minute: int | None = None,
-               database_url: str | None = None, db_timeout: float | None = None) -> FastAPI:
+               database_url: str | None = None, db_timeout: float | None = None,
+               stream_sample_rate: float | None = None) -> FastAPI:
     """Builds the app. Arguments override the environment (used by the tests)."""
     version = version or os.environ.get("MODEL_VERSION")
     registry = Path(registry or os.environ.get("REGISTRY_DIR", REGISTRY_DIR))
@@ -107,6 +111,8 @@ def create_app(version: str | None = None, registry: Path | None = None,
                     else os.environ.get("DATABASE_URL", ""))
     
     db_timeout = db_timeout or float(os.environ.get("DB_TIMEOUT", "2"))
+    stream_sample_rate = (stream_sample_rate if stream_sample_rate is not None
+                          else float(os.environ.get("STREAM_SAMPLE_RATE", "0.01")))
     state: dict = {"predictor": None, "pool": None}
 
     @asynccontextmanager
@@ -158,12 +164,16 @@ def create_app(version: str | None = None, registry: Path | None = None,
               source: str) -> None:
         """Runs after the response is sent. Never raises: the client already has its answer.
 
-        The stream sends ~1,700 new hostnames per second: storing all of them
+        The stream sends ~1,000 new domains per second: storing all of them
         would be tens of GB a day, so for source "stream" only the flagged ones
-        are kept (they are the ones that matter for anticipation).
+        (anticipation) and a small random sample of the rest are kept.
         """
         if source == "stream":
-            results = [r for r in results if r.get("is_phishing")]
+            # Flagged ones always; of the rest, a random sample: the scores of
+            # the real CT population, needed to evaluate and retrain (stage 10).
+            # Each sampled row stands for 1 / STREAM_SAMPLE_RATE domains.
+            results = [r for r in results if r.get("is_phishing")
+                       or ("score" in r and random.random() < stream_sample_rate)]
             if not results:
                 return
         try:

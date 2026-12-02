@@ -142,7 +142,8 @@ def test_pool_conninfo_keeps_existing_options():
 
 def test_stream_stores_only_flagged_domains(registry_with_model, db_url, db):
     registry, version = registry_with_model
-    app = create_app(version, registry, api_keys={"stream-key": "certstream"}, database_url=db_url)
+    app = create_app(version, registry, api_keys={"stream-key": "certstream"}, database_url=db_url,
+                     stream_sample_rate=0)
     with TestClient(app, headers={"X-API-Key": "stream-key"}) as test_client:
         response = test_client.post("/v1/check", json={
             "domains": ["news4.com", "secure-login3.paypal-verify77.xyz"], "source": "stream"})
@@ -154,3 +155,15 @@ def test_stream_stores_only_flagged_domains(registry_with_model, db_url, db):
 def test_unknown_source_is_rejected(client):
     response = client.post("/v1/check", json={"domains": ["a.com"], "source": "kafka"})
     assert response.status_code == 422
+
+
+def test_stream_sample_keeps_not_flagged_domains_too(registry_with_model, db_url, db):
+    registry, version = registry_with_model
+    app = create_app(version, registry, api_keys={"stream-key": "certstream"}, database_url=db_url,
+                     stream_sample_rate=1.0)  # keep every not flagged domain
+    with TestClient(app, headers={"X-API-Key": "stream-key"}) as test_client:
+        test_client.post("/v1/check", json={
+            "domains": ["news4.com", "secure-login3.paypal-verify77.xyz", "no es un dominio"],
+            "source": "stream"})
+    rows = db.execute("SELECT hostname, is_phishing FROM predictions ORDER BY hostname").fetchall()
+    assert rows == [("news4.com", False), ("secure-login3.paypal-verify77.xyz", True)]
