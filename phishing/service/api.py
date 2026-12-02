@@ -36,6 +36,7 @@ import os
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Literal
 
 from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Response
 from fastapi.security import APIKeyHeader
@@ -67,6 +68,10 @@ class CheckRequest(BaseModel):
     domains: list[str] = Field(min_length=1, description="domains or URLs to check")
     threshold: float | None = Field(default=None, ge=0.0, le=1.0,
                                     description="verdict threshold; the server default if absent")
+    source: Literal["api", "stream"] = Field(
+        default="api",
+        description='"stream" for the Certificate Transparency consumer: only the '
+                    "domains flagged as phishing are stored")
 
 
 def pool_conninfo(database_url: str, timeout: float) -> str:
@@ -149,11 +154,22 @@ def create_app(version: str | None = None, registry: Path | None = None,
         
         return client
 
-    def store(results: list[dict], client: str, version: str, threshold: float) -> None:
-        """Runs after the response is sent. Never raises: the client already has its answer."""
+    def store(results: list[dict], client: str, version: str, threshold: float,
+              source: str) -> None:
+        """Runs after the response is sent. Never raises: the client already has its answer.
+
+        The stream sends ~1,700 new hostnames per second: storing all of them
+        would be tens of GB a day, so for source "stream" only the flagged ones
+        are kept (they are the ones that matter for anticipation).
+        """
+        if source == "stream":
+            results = [r for r in results if r.get("is_phishing")]
+            if not results:
+                return
         try:
             with state["pool"].connection() as conn:
-                save_predictions(conn, results, source="api", client=client, model_version=version, threshold=threshold)
+                save_predictions(conn, results, source=source, client=client,
+                                 model_version=version, threshold=threshold)
             DB_WRITES.labels(result="ok").inc()
         except Exception as exc:
             DB_WRITES.labels(result="error").inc()
@@ -225,7 +241,8 @@ def create_app(version: str | None = None, registry: Path | None = None,
         REQUESTS.labels(client=client, status="200").inc()
 
         if state["pool"] is not None:
-            background.add_task(store, results, client, model.version, threshold)
+            background.add_task(store, results, client, model.version, threshold,
+                                request.source)
 
         return {"model_version": model.version, "threshold": threshold, "summary": summary, "results": results}
 

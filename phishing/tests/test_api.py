@@ -138,3 +138,19 @@ def test_pool_conninfo_keeps_existing_options():
     conninfo = pool_conninfo("postgresql://u:p@h:5432/d?options=-c%20search_path%3Dx", 2)
     assert "search_path=x" in conninfo and "statement_timeout=5000" in conninfo
     assert "connect_timeout=2" in conninfo
+
+
+def test_stream_stores_only_flagged_domains(registry_with_model, db_url, db):
+    registry, version = registry_with_model
+    app = create_app(version, registry, api_keys={"stream-key": "certstream"}, database_url=db_url)
+    with TestClient(app, headers={"X-API-Key": "stream-key"}) as test_client:
+        response = test_client.post("/v1/check", json={
+            "domains": ["news4.com", "secure-login3.paypal-verify77.xyz"], "source": "stream"})
+        assert response.status_code == 200 and response.json()["summary"]["checked"] == 2
+    rows = db.execute("SELECT source, client, hostname FROM predictions").fetchall()
+    assert rows == [("stream", "certstream", "secure-login3.paypal-verify77.xyz")]
+
+
+def test_unknown_source_is_rejected(client):
+    response = client.post("/v1/check", json={"domains": ["a.com"], "source": "kafka"})
+    assert response.status_code == 422
