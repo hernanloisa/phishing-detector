@@ -4,7 +4,7 @@ import asyncio
 
 import pytest
 
-from stream.pipeline import RecentSet, accept, clean, take_batch
+from stream.pipeline import RecentSet, accept, clean, load_known, take_batch
 
 
 @pytest.mark.parametrize("raw, expected", [
@@ -29,11 +29,23 @@ def test_recent_set_remembers_and_forgets_the_oldest():
     assert recent.seen("a") is False   # evicted when "b" came back
 
 
-def test_accept_deduplicates_and_counts_a_full_queue():
+def test_accept_skips_known_repeated_and_invalid_and_counts_a_full_queue():
     queue = asyncio.Queue(maxsize=2)
-    counts = accept(["*.a.com", "a.com", "www.a.com", "b.com", "c.com"], RecentSet(100), queue)
-    assert counts == {"received": 5, "duplicate": 2, "queued": 2, "queue_full": 1}
+    names = ["*.a.com", "x.a.com",        # same registrable domain: checked once
+             "host.aws.dev",              # known registrable domain
+             "no es un dominio",          # not a hostname
+             "b.com", "c.com"]            # new, but the queue holds only two
+    counts = accept(names, RecentSet(100), queue, known=frozenset({"aws.dev"}))
+    assert counts == {"received": 6, "invalid": 1, "known": 1, "duplicate": 1,
+                      "queued": 2, "queue_full": 1}
     assert [queue.get_nowait(), queue.get_nowait()] == ["a.com", "b.com"]
+
+
+def test_load_known(tmp_path):
+    path = tmp_path / "known.txt"
+    path.write_text("aws.dev\nazure.com\n\n")
+    assert load_known(path) == frozenset({"aws.dev", "azure.com"})
+    assert load_known(tmp_path / "missing.txt") == frozenset()
 
 
 def test_take_batch_by_size_and_by_time():

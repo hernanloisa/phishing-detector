@@ -18,6 +18,8 @@ Configuration (environment variables):
   API_URL          http://127.0.0.1:8080
   BATCH_SIZE 500 · BATCH_WAIT 1.0 s · WORKERS 4 · QUEUE_SIZE 50000
   DEDUP_SIZE 500000 · MAX_RETRIES 5 · METRICS_PORT 9101
+  KNOWN_DOMAINS_FILE  data/processed/known_domains.txt (analysis/known_domains.py);
+                      without it nothing is skipped as known
 
 Usage (from the phishing/ folder):
     API_KEY=... python -m stream.consumer
@@ -30,15 +32,21 @@ import json
 import os
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 
 import httpx
 import websockets
 from prometheus_client import Counter, Gauge, Histogram, start_http_server
 
-from stream.pipeline import RecentSet, accept, take_batch
+from stream.pipeline import RecentSet, accept, load_known, take_batch
+
+# Written by analysis/known_domains.py; the same path as its default output.
+DEFAULT_KNOWN = Path(__file__).resolve().parents[2] / "data" / "processed" / "known_domains.txt"
 
 RECEIVED = Counter("stream_domains_received_total", "Domains received from CT")
-DUPLICATES = Counter("stream_domains_duplicate_total", "Domains skipped as recent repeats")
+SKIPPED = Counter("stream_domains_skipped_total",
+                  "Domains not sent: invalid, known registrable domain or recent repeat",
+                  ["reason"])
 DROPPED = Counter("stream_domains_dropped_total", "Domains lost, by reason", ["reason"])
 CHECKED = Counter("stream_domains_checked_total", "Domains checked by the API", ["result"])
 QUEUE_LENGTH = Gauge("stream_queue_length", "Domains waiting to be sent")
@@ -61,6 +69,7 @@ class Config:
     dedup_size: int = 500_000
     max_retries: int = 5
     metrics_port: int = 9101
+    known_domains_file: Path = DEFAULT_KNOWN
 
     @classmethod
     def from_env(cls) -> "Config":
@@ -79,6 +88,7 @@ class Config:
             dedup_size=int(env("DEDUP_SIZE", cls.dedup_size)),
             max_retries=int(env("MAX_RETRIES", cls.max_retries)),
             metrics_port=int(env("METRICS_PORT", cls.metrics_port)),
+            known_domains_file=Path(env("KNOWN_DOMAINS_FILE", cls.known_domains_file)),
         )
 
 
@@ -86,7 +96,8 @@ def backoff(attempt: int) -> float:
     return min(2 ** attempt, 30)
 
 
-async def read_stream(url: str, recent: RecentSet, queue: asyncio.Queue) -> None:
+async def read_stream(url: str, recent: RecentSet, queue: asyncio.Queue,
+                      known: frozenset[str] = frozenset()) -> None:
     """Reads the CT WebSocket forever, reconnecting when it closes."""
     attempt = 0
     while True:
@@ -100,9 +111,10 @@ async def read_stream(url: str, recent: RecentSet, queue: asyncio.Queue) -> None
                     if message.get("message_type") != "dns_entries":
                         continue
                     
-                    counts = accept(message.get("data", []), recent, queue)
+                    counts = accept(message.get("data", []), recent, queue, known)
                     RECEIVED.inc(counts["received"])
-                    DUPLICATES.inc(counts["duplicate"])
+                    for reason in ("invalid", "known", "duplicate"):
+                        SKIPPED.labels(reason=reason).inc(counts[reason])
                     if counts["queue_full"]:
                         DROPPED.labels(reason="queue_full").inc(counts["queue_full"])
 
@@ -170,10 +182,14 @@ async def worker(queue: asyncio.Queue, client: httpx.AsyncClient, config: Config
 async def run(config: Config) -> None:
     queue: asyncio.Queue = asyncio.Queue(maxsize=config.queue_size)
     recent = RecentSet(config.dedup_size)
+    known = load_known(config.known_domains_file)
+    print(f"{len(known):,} known registrable domains from {config.known_domains_file}"
+          if known else f"no {config.known_domains_file}: no domain is skipped as known",
+          flush=True)
     async with httpx.AsyncClient(base_url=config.api_url, timeout=10.0,
                                  headers={"X-API-Key": config.api_key}) as client:
         await asyncio.gather(
-            read_stream(config.certstream_url, recent, queue),
+            read_stream(config.certstream_url, recent, queue, known),
             *(worker(queue, client, config) for _ in range(config.workers)),
         )
 
