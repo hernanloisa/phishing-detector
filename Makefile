@@ -198,3 +198,24 @@ phishing-stage2: test-phishing phishing-combine phishing-structure phishing-tune
 phishing-serve: ## TFI stage 3: run the API (make phishing-serve MODEL_VERSION=v... API_KEYS=name=key)
 	@test -n "$(MODEL_VERSION)" -a -n "$(API_KEYS)" || { echo "usage: make phishing-serve MODEL_VERSION=v20261130_211552 API_KEYS=dev=dev-key"; exit 1; }
 	cd phishing && MODEL_VERSION=$(MODEL_VERSION) API_KEYS=$(API_KEYS) $(PHISHING_PY) python -m service.api
+
+# Stage 4: PostgreSQL. Local database with Compose (needs POSTGRES_PASSWORD);
+# migrate/summary need DATABASE_URL; the chart is checked without a cluster.
+PHISHING_COMPOSE := docker compose -f compose/docker-compose.phishing.yml
+.PHONY: phishing-db-up phishing-db-down phishing-db-migrate phishing-db-summary phishing-chart-lint
+
+phishing-db-up: ## TFI stage 4: start the local PostgreSQL (export POSTGRES_PASSWORD first)
+	$(PHISHING_COMPOSE) up -d --wait
+
+phishing-db-down: ## TFI stage 4: stop it, keeping the data (down -v would delete it)
+	$(PHISHING_COMPOSE) down
+
+phishing-db-migrate: ## TFI stage 4: apply db/schema.sql to DATABASE_URL (idempotent)
+	cd phishing && $(PHISHING_PY) python -m db.migrate
+
+phishing-db-summary: ## TFI stage 4: versions, stored predictions and anticipation
+	cd phishing && $(PHISHING_PY) python -m db.storage summary
+
+phishing-chart-lint: ## TFI stage 4: lint the PostgreSQL chart for GKE and k3d
+	helm lint helm/charts/phishing-postgres
+	helm lint helm/charts/phishing-postgres -f helm/charts/phishing-postgres/values-k3s.yaml
