@@ -3,9 +3,15 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from service.api import create_app
+from service.api import create_app, pool_conninfo
 
 KEYS = {"test-key": "tests"}
+
+
+@pytest.fixture(autouse=True)
+def no_database_from_the_shell(monkeypatch):
+    """A DATABASE_URL exported in the terminal must not make tests write to it."""
+    monkeypatch.delenv("DATABASE_URL", raising=False)
 
 
 @pytest.fixture()
@@ -102,3 +108,33 @@ def test_rate_limit_must_fit_one_batch(registry_with_model):
     
     with pytest.raises(ValueError):
         create_app(version, registry, max_batch=100, rate_limit_per_minute=10, api_keys=KEYS)
+
+
+def test_predictions_are_stored(registry_with_model, db_url, db):
+    registry, version = registry_with_model
+    app = create_app(version, registry, api_keys=KEYS, database_url=db_url)
+
+    with TestClient(app, headers={"X-API-Key": "test-key"}) as test_client:
+        r = test_client.post("/v1/check", json={"domains": ["https://news4.com/x?t=1",
+                                                            "no es un dominio"]})
+        assert r.status_code == 200  # the background write runs before this returns
+    rows = db.execute("SELECT client, source, model_version, hostname FROM predictions").fetchall()
+    assert rows == [("tests", "api", version, "news4.com")]
+
+
+def test_database_down_does_not_break_the_api(registry_with_model):
+    registry, version = registry_with_model
+    unreachable = "postgresql://nobody:x@127.0.0.1:1/none"
+    app = create_app(version, registry, api_keys=KEYS, database_url=unreachable, db_timeout=0.5)
+    with TestClient(app, headers={"X-API-Key": "test-key"}) as test_client:
+        assert test_client.get("/healthz").status_code == 200
+        response = test_client.post("/v1/check", json={"domains": ["news4.com"]})
+        assert response.status_code == 200 and "score" in response.json()["results"][0]
+        metrics = test_client.get("/metrics").text
+        assert 'phishing_db_writes_total{result="error"}' in metrics
+
+
+def test_pool_conninfo_keeps_existing_options():
+    conninfo = pool_conninfo("postgresql://u:p@h:5432/d?options=-c%20search_path%3Dx", 2)
+    assert "search_path=x" in conninfo and "statement_timeout=5000" in conninfo
+    assert "connect_timeout=2" in conninfo

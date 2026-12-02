@@ -42,8 +42,7 @@ def registry_with_model(tmp_path_factory):
 def db():
     """A connection to a fresh, empty schema of the test PostgreSQL.
 
-    Needs TEST_DATABASE_URL (the local Compose database, or the service
-    container in CI). Without it the database tests are skipped.
+    Needs TEST_DATABASE_URL (the local Compose database, or the service container in CI). Without it the database tests are skipped.
     """
     import os
     import uuid
@@ -52,6 +51,7 @@ def db():
     url = os.environ.get("TEST_DATABASE_URL")
     if not url:
         pytest.skip("TEST_DATABASE_URL not set")
+        
     schema = f"test_{uuid.uuid4().hex[:12]}"
     with psycopg.connect(url, autocommit=True) as admin:
         admin.execute(f"CREATE SCHEMA {schema}")
@@ -60,3 +60,17 @@ def db():
                 yield conn
         finally:
             admin.execute(f"DROP SCHEMA {schema} CASCADE")
+
+
+@pytest.fixture()
+def db_url(db):
+    """Connection string to a fresh schema that already has the tables."""
+    import os
+
+    from psycopg.conninfo import make_conninfo
+
+    from db.migrate import migrate
+
+    migrate(db)
+    schema = db.execute("SELECT current_schema()").fetchone()[0]
+    return make_conninfo(os.environ["TEST_DATABASE_URL"], options=f"-c search_path={schema}")
