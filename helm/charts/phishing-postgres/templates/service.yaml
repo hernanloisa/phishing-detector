@@ -1,0 +1,18 @@
+# Headless Service (clusterIP: None): a stable DNS name for the StatefulSet's pod,
+#   phishing-postgres.<namespace>.svc  ->  phishing-postgres-0
+# Internal only: the database is never exposed outside the cluster.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "phishing-postgres.fullname" . }}
+  labels:
+    app: {{ include "phishing-postgres.fullname" . }}
+    app.kubernetes.io/name: phishing-postgres
+spec:
+  clusterIP: None
+  selector:
+    app: {{ include "phishing-postgres.fullname" . }}
+  ports:
+    - port: {{ .Values.service.port }}
+      targetPort: {{ .Values.service.port }}
+      name: postgres

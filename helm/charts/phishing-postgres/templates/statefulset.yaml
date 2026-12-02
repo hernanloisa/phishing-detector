@@ -1,0 +1,68 @@
+# StatefulSet, not Deployment: the database owns its data. The PVC created by volumeClaimTemplates outlives the pod, so a restart or a move to another node
+# finds the same data. One replica on purpose: a single primary, no replication (a documented limitation; the API is what scales, not the database).
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "phishing-postgres.fullname" . }}
+  labels:
+    app: {{ include "phishing-postgres.fullname" . }}
+    app.kubernetes.io/name: phishing-postgres
+spec:
+  serviceName: {{ include "phishing-postgres.fullname" . }}
+  replicas: 1
+  selector:
+    matchLabels:
+      app: {{ include "phishing-postgres.fullname" . }}
+  template:
+    metadata:
+      labels:
+        app: {{ include "phishing-postgres.fullname" . }}
+        app.kubernetes.io/name: phishing-postgres
+    spec:
+      # Time for PostgreSQL to finish a clean shutdown (checkpoint) after SIGTERM.
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        fsGroup: 70
+      containers:
+        - name: postgres
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+            - name: POSTGRES_DB
+              value: {{ .Values.database | quote }}
+            - name: POSTGRES_USER
+              value: {{ .Values.user | quote }}
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ required "auth.existingSecret: create the Secret first (see values.yaml)" .Values.auth.existingSecret }}
+                  key: {{ .Values.auth.passwordKey }}
+          ports:
+            - containerPort: {{ .Values.service.port }}
+              name: postgres
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", {{ .Values.user | quote }}, "-d", {{ .Values.database | quote }}]
+            periodSeconds: 5
+          livenessProbe:
+            exec:
+              command: ["pg_isready", "-U", {{ .Values.user | quote }}, "-d", {{ .Values.database | quote }}]
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            failureThreshold: 6
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        {{- with .Values.persistence.storageClassName }}
+        storageClassName: {{ . }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ .Values.persistence.size }}

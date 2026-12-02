@@ -1,0 +1,7 @@
+PostgreSQL {{ .Values.image.tag }} as the StatefulSet {{ include "phishing-postgres.fullname" . }}.
+
+Inside the cluster the API connects with (password from the Secret {{ .Values.auth.existingSecret }}):
+  postgresql://{{ .Values.user }}:<password>@{{ include "phishing-postgres.fullname" . }}.{{ .Release.Namespace }}.svc:{{ .Values.service.port }}/{{ .Values.database }}
+
+Check it:
+  kubectl get statefulset,pod,pvc -l app.kubernetes.io/name=phishing-postgres
