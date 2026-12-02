@@ -1,0 +1,50 @@
+"""Tests for the stream consumer's logic (no network)."""
+
+import asyncio
+
+import pytest
+
+from stream.pipeline import RecentSet, accept, clean, take_batch
+
+
+@pytest.mark.parametrize("raw, expected", [
+    ("*.Example.COM", "example.com"),
+    ("www.example.com.", "example.com"),
+    ("  mail.example.com ", "mail.example.com"),
+    ("*.", None),
+    ("", None),
+])
+def test_clean(raw, expected):
+    assert clean(raw) == expected
+
+
+def test_recent_set_remembers_and_forgets_the_oldest():
+    recent = RecentSet(max_size=2)
+    assert recent.seen("a") is False
+    assert recent.seen("b") is False
+    assert recent.seen("a") is True    # "a" is now the most recent
+    assert recent.seen("c") is False   # evicts "b", the least recently seen
+    assert len(recent) == 2
+    assert recent.seen("b") is False   # forgotten
+    assert recent.seen("a") is False   # evicted when "b" came back
+
+
+def test_accept_deduplicates_and_counts_a_full_queue():
+    queue = asyncio.Queue(maxsize=2)
+    counts = accept(["*.a.com", "a.com", "www.a.com", "b.com", "c.com"], RecentSet(100), queue)
+    assert counts == {"received": 5, "duplicate": 2, "queued": 2, "queue_full": 1}
+    assert [queue.get_nowait(), queue.get_nowait()] == ["a.com", "b.com"]
+
+
+def test_take_batch_by_size_and_by_time():
+    async def scenario():
+        queue = asyncio.Queue()
+        for i in range(5):
+            queue.put_nowait(f"d{i}.com")
+        full = await take_batch(queue, size=3, wait=10)       # does not wait: size reached
+        partial = await take_batch(queue, size=10, wait=0.05)  # only 2 left: returns on time
+        return full, partial
+
+    full, partial = asyncio.run(scenario())
+    assert full == ["d0.com", "d1.com", "d2.com"]
+    assert partial == ["d3.com", "d4.com"]
