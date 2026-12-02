@@ -1,0 +1,35 @@
+# PostgreSQL for the phishing service, written for GKE.
+#
+#   1) the password, once, outside Helm (never in git or in these values):
+#      kubectl create secret generic phishing-postgres \
+#        --from-literal=password="$(openssl rand -base64 24)"
+#   2) helm upgrade --install phishing-postgres helm/charts/phishing-postgres
+#      k3s / k3d: add -f helm/charts/phishing-postgres/values-k3s.yaml
+#
+# Install it with the release name "phishing-postgres" so the names in the docs match.
+image:
+  repository: postgres
+  tag: "18.7-alpine" 
+  pullPolicy: IfNotPresent
+
+database: phishing
+user: phishing
+
+auth:
+  existingSecret: phishing-postgres
+  passwordKey: password
+
+service:
+  port: 5432
+
+persistence:
+  size: 2Gi
+  # "" = the cluster's default StorageClass (GKE: standard-rwo, k3s: local-path).
+  storageClassName: ""
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 512Mi

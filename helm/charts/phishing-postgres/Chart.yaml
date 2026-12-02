@@ -1,0 +1,6 @@
+apiVersion: v2
+name: phishing-postgres
+description: TFI stage 4 - PostgreSQL of the phishing service as a StatefulSet+PVC.
+type: application
+version: 0.1.0
+appVersion: "18.7"

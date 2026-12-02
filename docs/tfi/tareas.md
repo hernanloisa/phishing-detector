@@ -40,8 +40,11 @@ Lo marcado como *adaptar* ya existe en el template de la cátedra y se ajusta al
 - [x] Contrato de la API y política ante fallas `docs/tfi/03-api.md`
 
 ## Etapa 4 — Base de datos (C 2.4, P)
-- [ ] PostgreSQL como StatefulSet (chart de Helm)
-- [ ] Tablas de predicciones, entrenamientos, versiones y etiquetas tardías
+- [x] PostgreSQL como StatefulSet (chart de Helm)
+- [x] Tablas de predicciones, entrenamientos, versiones y etiquetas tardías
+- [x] PostgreSQL local (Docker Compose) y en el CI (contenedor de servicio)
+- [x] La API guarda cada verificación sin depender de la base para responder
+- [x] Documento de decisiones `docs/tfi/04-base-de-datos.md`
 
 ## Etapa 5 — Flujo de la primera capa (P)
 - [ ] Listener de CertStream, cola y workers
