@@ -219,3 +219,17 @@ phishing-db-summary: ## TFI stage 4: versions, stored predictions and anticipati
 phishing-chart-lint: ## TFI stage 4: lint the PostgreSQL chart for GKE and k3d
 	helm lint helm/charts/phishing-postgres
 	helm lint helm/charts/phishing-postgres -f helm/charts/phishing-postgres/values-k3s.yaml
+
+# Stage 5: the Certificate Transparency stream. certstream runs in Compose
+# (make phishing-db-up starts it too); the API must be running for the consumer.
+.PHONY: phishing-known-domains phishing-stream phishing-enrich
+
+phishing-known-domains: ## TFI stage 5: known registrable domains (Umbrella) the stream skips
+	cd phishing && $(PHISHING_PY) python -m analysis.known_domains
+
+phishing-stream: ## TFI stage 5: CT consumer -> API (make phishing-stream API_KEY=...)
+	@test -n "$(API_KEY)" || { echo "usage: make phishing-stream API_KEY=<key of the certstream client>"; exit 1; }
+	cd phishing && API_KEY=$(API_KEY) $(PHISHING_PY) python -m stream.consumer
+
+phishing-enrich: ## TFI stage 5: DNS enrichment of the flagged stream domains (needs DATABASE_URL)
+	cd phishing && $(PHISHING_PY) python -m stream.enrich
