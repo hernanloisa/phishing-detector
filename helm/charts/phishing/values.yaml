@@ -1,0 +1,86 @@
+# The phishing service, written for GKE. PostgreSQL is its own chart
+# (helm/charts/phishing-postgres) and is installed first.
+#
+#   1) secrets, once, outside Helm (never in git or in these values):
+#      kubectl create secret generic phishing-api-keys \
+#        --from-literal=api-keys="<client>=<key>,certstream=<stream key>" \
+#        --from-literal=stream-key="<stream key>"
+#      (the PostgreSQL password is the Secret phishing-postgres of that chart)
+#   2) helm upgrade --install phishing helm/charts/phishing --set model.version=v...
+#      k3s / k3d: add -f helm/charts/phishing/values-k3s.yaml
+#
+# Install it with the release name "phishing" so the names in the docs match.
+image:
+  # Artifact Registry path: <REGION>-docker.pkg.dev/<PROJECT_ID>/<repo>/phishing
+  repository: phishing
+  tag: ""  # required: the image built by CI for a commit, never latest
+  pullPolicy: IfNotPresent
+
+model:
+  # Explicit registry version (never latest). Changing it = a rollout.
+  version: ""
+  # Where the registry lives on the node (k3d mounts ../registry there).
+  # GKE (stage 7) downloads it from Cloud Storage instead.
+  hostPath: ""
+
+# Known registrable domains for the consumer (analysis/known_domains.py).
+knownDomains:
+  hostPath: ""
+
+secrets:
+  apiKeys: phishing-api-keys     # keys: api-keys, stream-key
+  postgres: phishing-postgres    # key: password (Secret of the PostgreSQL chart)
+
+database:
+  host: phishing-postgres
+  name: phishing
+  user: phishing
+
+api:
+  port: 8080
+  defaultThreshold: "0.5"
+  rateLimitPerMinute: "300000"   # the stream sends ~1,000 domains/s
+  streamSampleRate: "0.01"
+  replicaCount: 2                # only used when autoscaling.enabled=false
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      memory: 1Gi
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 8
+    targetCPUUtilizationPercentage: 60
+
+consumer:
+  enabled: true
+  workers: "4"
+  batchSize: "500"
+  resources:
+    requests:
+      cpu: 200m
+      memory: 384Mi
+    limits:
+      memory: 768Mi
+
+enrich:
+  enabled: true
+  rate: "20"
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 256Mi
+
+certstream:
+  enabled: true
+  image: 0rickyy0/certstream-server-go:v1.10.1
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      memory: 512Mi

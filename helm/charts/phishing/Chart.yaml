@@ -1,0 +1,6 @@
+apiVersion: v2
+name: phishing
+description: TFI - phishing domain checker (API with HPA, CT stream consumer, DNS enrichment, certstream, schema Job).
+type: application
+version: 0.1.0
+appVersion: "1.0.0"
