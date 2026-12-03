@@ -1,19 +1,24 @@
-# Class 5 (Kubernetes with GKE): a small, ZONAL (not regional -> cheaper,
-# one control plane) cluster with a single small node pool. This is a
-# classroom cluster: e2-small nodes, no autoscaling to a large max, so
-# nobody accidentally burns budget.
+# Class 5 (Kubernetes with GKE): a small, ZONAL (not regional -> cheaper, one control plane) cluster with a single small node pool. This is a
+# classroom cluster: e2-small nodes, no autoscaling to a large max, so nobody accidentally burns budget.
 
 resource "google_container_cluster" "this" {
   name     = var.name
   location = var.zone
 
-  # We manage the node pool separately (below) so we can size/label it
-  # explicitly instead of using the GKE-managed default pool.
+  # We manage the node pool separately (below) so we can size/label it explicitly instead of using the GKE-managed default pool.
   remove_default_node_pool = true
   initial_node_count       = 1
 
   network    = var.network_id
   subnetwork = var.subnetwork_id
+
+  # Optional Workload Identity (TFI): pods act as a Google service account without downloaded keys. Off unless workload_identity_project is set.
+  dynamic "workload_identity_config" {
+    for_each = var.workload_identity_project == "" ? [] : [1]
+    content {
+      workload_pool = "${var.workload_identity_project}.svc.id.goog"
+    }
+  }
 
   # Classroom cluster: keep the API reachable without extra networking setup.
   deletion_protection = false
@@ -34,6 +39,14 @@ resource "google_container_node_pool" "primary" {
     machine_type = var.machine_type
     disk_size_gb = 30
     disk_type    = "pd-standard"
+
+    # With Workload Identity the nodes expose the GKE metadata server, so a pod gets the identity of its Kubernetes service account, not the node's.
+    dynamic "workload_metadata_config" {
+      for_each = var.workload_identity_project == "" ? [] : [1]
+      content {
+        mode = "GKE_METADATA"
+      }
+    }
 
     oauth_scopes = [
       "https://www.googleapis.com/auth/cloud-platform",
