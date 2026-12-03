@@ -29,7 +29,7 @@ database; if the write fails it is counted in phishing_db_writes_total {result="
 look at the database either: if it did, a database outage would take every replica out of the load balancer.
 
 Usage (from the phishing/ folder):
-    MODEL_VERSION=v20261130_211552 API_KEYS=dev=dev-key python -m service.api
+    MODEL_VERSION=<registry version> API_KEYS=<client>=<key> python -m service.api
 """
 
 from __future__ import annotations

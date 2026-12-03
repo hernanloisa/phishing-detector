@@ -53,9 +53,10 @@ Lo marcado como *adaptar* ya existe en el template de la cátedra y se ajusta al
 - [x] Medición del flujo real y del cambio de distribución; documento `docs/tfi/05-flujo.md`
 
 ## Etapa 6 — Contenedores y Kubernetes local (C 3) — *adaptar* Dockerfile y `helm/charts/model`
-- [ ] Imágenes livianas, dependencias fijadas, sin secretos
-- [ ] Charts de Helm del servicio, los workers y PostgreSQL
-- [ ] Prueba completa en k3d
+- [x] Imágenes livianas, dependencias fijadas, sin secretos
+- [x] Charts de Helm del servicio, los workers y PostgreSQL
+- [x] Prueba completa en k3d
+- [x] Documento de decisiones `docs/tfi/06-contenedores.md`
 
 ## Etapa 7 — Infraestructura en GCP (C 3) — *adaptar* `terraform/`
 - [ ] GKE, Artifact Registry, bucket de modelos y cuentas de servicio

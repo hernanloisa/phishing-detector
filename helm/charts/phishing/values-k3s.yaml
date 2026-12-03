@@ -1,0 +1,29 @@
+# Overrides for a local k3d cluster created by `make k3d-phishing-up`, which mounts registry/ and data/processed/ of this repo on every node.
+image:
+  repository: phishing
+  tag: local
+  pullPolicy: Never  # ErrImageNeverPull = the image was not imported into k3d
+
+model:
+  hostPath: /mnt/phishing/registry
+
+knownDomains:
+  hostPath: /mnt/phishing/known
+
+api:
+  resources:
+    requests:
+      cpu: 100m
+      memory: 384Mi
+  autoscaling:
+    minReplicas: 1
+    maxReplicas: 3
+
+consumer:
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+
+enrich:
+  rate: "5"

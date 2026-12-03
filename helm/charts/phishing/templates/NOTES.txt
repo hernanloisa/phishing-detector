@@ -1,0 +1,5 @@
+phishing {{ .Values.image.tag }} with model {{ .Values.model.version }}.
+
+  kubectl get deploy,pod,hpa,job -l 'app.kubernetes.io/name in (phishing-api,phishing-consumer,phishing-enrich,phishing-certstream,phishing-migrate)'
+  kubectl port-forward svc/{{ include "phishing.fullname" . }}-api {{ .Values.api.port }}:{{ .Values.api.port }}
+  curl -s localhost:{{ .Values.api.port }}/healthz

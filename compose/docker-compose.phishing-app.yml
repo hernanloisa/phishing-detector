@@ -1,0 +1,79 @@
+# TFI stage 6: the phishing service in containers, on top of
+# docker-compose.phishing.yml (postgres + certstream). Both files go together:
+#
+#   export POSTGRES_PASSWORD=<local password> MODEL_VERSION=<registry version, e.g. v20261130_211552>
+#   export API_KEYS=<client>=<key>,certstream=<stream key> STREAM_API_KEY=<the same stream key>
+#   docker compose -f compose/docker-compose.phishing.yml \
+#                  -f compose/docker-compose.phishing-app.yml up -d --build
+#
+# Start order: postgres healthy -> migrate (applies the schema and exits) -> api healthy -> consumer. enrich only needs the schema. The model and the
+# known-domains list are data, mounted read-only (they are not in the image). Paths are relative to compose/, the folder of the first file.
+
+x-phishing: &phishing
+  image: phishing:local
+  build: ../phishing
+
+services:
+  migrate:
+    <<: *phishing
+    command: ["python", "-m", "db.migrate"]
+    environment:
+      DATABASE_URL: postgresql://phishing:${POSTGRES_PASSWORD}@postgres:5432/phishing
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    <<: *phishing
+    environment:
+      MODEL_VERSION: ${MODEL_VERSION:?export MODEL_VERSION first}
+      API_KEYS: ${API_KEYS:?export API_KEYS first}
+      DATABASE_URL: postgresql://phishing:${POSTGRES_PASSWORD}@postgres:5432/phishing
+      RATE_LIMIT_PER_MINUTE: "300000"  # the stream sends ~1,000 domains/s
+    volumes:
+      - ../registry:/registry:ro
+    ports:
+      - "127.0.0.1:8080:8080"
+    healthcheck:
+      test: ["CMD", "python", "-c",
+             "import urllib.request; urllib.request.urlopen('http://localhost:8080/healthz', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  consumer:
+    <<: *phishing
+    command: ["python", "-m", "stream.consumer"]
+    environment:
+      API_KEY: ${STREAM_API_KEY:?export STREAM_API_KEY first}
+      CERTSTREAM_URL: ws://certstream:8080/domains-only
+      API_URL: http://api:8080
+    volumes:
+      - ../data/processed:/data:ro
+    ports:
+      - "127.0.0.1:9101:9101"
+    depends_on:
+      api:
+        condition: service_healthy
+      certstream:
+        condition: service_started
+    restart: unless-stopped
+
+  enrich:
+    <<: *phishing
+    command: ["python", "-m", "stream.enrich"]
+    environment:
+      DATABASE_URL: postgresql://phishing:${POSTGRES_PASSWORD}@postgres:5432/phishing
+      RATE: "10"
+    ports:
+      - "127.0.0.1:9102:9102"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped

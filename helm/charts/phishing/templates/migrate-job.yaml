@@ -1,0 +1,42 @@
+# Schema and model versions, before the API (re)starts. A Helm hook: on every install/upgrade this Job runs and must finish before the Deployments change.
+#   1) db.migrate        applies db/schema.sql (idempotent, advisory lock)
+#   2) register-all      copies the registry versions into model_versions
+#   3) activate          marks model.version as the active one
+# Never run by the API itself: several replicas starting together would race.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "phishing.fullname" . }}-migrate
+  labels:
+    app.kubernetes.io/name: phishing-migrate
+  annotations:
+    "helm.sh/hook": pre-install,pre-upgrade
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 3
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: phishing-migrate
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: migrate
+          image: {{ include "phishing.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["sh", "-c"]
+          args:
+            - >-
+              python -m db.migrate &&
+              python -m db.storage register-all &&
+              python -m db.storage activate "$MODEL_VERSION"
+          env:
+            - name: MODEL_VERSION
+              value: {{ required "model.version: an explicit registry version" .Values.model.version | quote }}
+            {{- include "phishing.databaseEnv" . | nindent 12 }}
+          volumeMounts:
+            - name: registry
+              mountPath: /registry
+              readOnly: true
+      volumes:
+        {{- include "phishing.registryVolume" . | nindent 8 }}

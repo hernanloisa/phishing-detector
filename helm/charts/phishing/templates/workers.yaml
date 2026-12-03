@@ -1,0 +1,139 @@
+{{- if .Values.certstream.enabled }}
+# certstream-server-go (third party, MIT): reads the public CT logs and publishes the domains over a WebSocket, only inside the cluster.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "phishing.fullname" . }}-certstream
+  labels:
+    app: {{ include "phishing.fullname" . }}-certstream
+    app.kubernetes.io/name: phishing-certstream
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: {{ include "phishing.fullname" . }}-certstream
+  template:
+    metadata:
+      labels:
+        app: {{ include "phishing.fullname" . }}-certstream
+        app.kubernetes.io/name: phishing-certstream
+    spec:
+      containers:
+        - name: certstream
+          image: {{ .Values.certstream.image }}
+          ports:
+            - containerPort: 8080
+              name: ws
+          readinessProbe:
+            tcpSocket:
+              port: ws
+            initialDelaySeconds: 3
+          resources:
+            {{- toYaml .Values.certstream.resources | nindent 12 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "phishing.fullname" . }}-certstream
+  labels:
+    app.kubernetes.io/name: phishing-certstream
+spec:
+  selector:
+    app: {{ include "phishing.fullname" . }}-certstream
+  ports:
+    - port: 8080
+      targetPort: ws
+      name: ws
+{{- end }}
+{{- if .Values.consumer.enabled }}
+---
+# The CT consumer: ONE replica on purpose. Two would read the same stream and
+# check every domain twice; it scales through the API it calls, not itself.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "phishing.fullname" . }}-consumer
+  labels:
+    app: {{ include "phishing.fullname" . }}-consumer
+    app.kubernetes.io/name: phishing-consumer
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: {{ include "phishing.fullname" . }}-consumer
+  template:
+    metadata:
+      labels:
+        app: {{ include "phishing.fullname" . }}-consumer
+        app.kubernetes.io/name: phishing-consumer
+    spec:
+      containers:
+        - name: consumer
+          image: {{ include "phishing.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["python", "-m", "stream.consumer"]
+          env:
+            - name: API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.apiKeys }}
+                  key: stream-key
+            - name: CERTSTREAM_URL
+              value: "ws://{{ include "phishing.fullname" . }}-certstream:8080/domains-only"
+            - name: API_URL
+              value: "http://{{ include "phishing.fullname" . }}-api:{{ .Values.api.port }}"
+            - name: WORKERS
+              value: {{ .Values.consumer.workers | quote }}
+            - name: BATCH_SIZE
+              value: {{ .Values.consumer.batchSize | quote }}
+          ports:
+            - containerPort: 9101
+              name: metrics
+          resources:
+            {{- toYaml .Values.consumer.resources | nindent 12 }}
+          volumeMounts:
+            - name: known
+              mountPath: /data
+              readOnly: true
+      volumes:
+        - name: known
+          hostPath:
+            path: {{ required "knownDomains.hostPath: where known_domains.txt is on the node" .Values.knownDomains.hostPath }}
+            type: Directory
+{{- end }}
+{{- if .Values.enrich.enabled }}
+---
+# DNS enrichment of the flagged stream domains, at a bounded rate.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "phishing.fullname" . }}-enrich
+  labels:
+    app: {{ include "phishing.fullname" . }}-enrich
+    app.kubernetes.io/name: phishing-enrich
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: {{ include "phishing.fullname" . }}-enrich
+  template:
+    metadata:
+      labels:
+        app: {{ include "phishing.fullname" . }}-enrich
+        app.kubernetes.io/name: phishing-enrich
+    spec:
+      containers:
+        - name: enrich
+          image: {{ include "phishing.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["python", "-m", "stream.enrich"]
+          env:
+            {{- include "phishing.databaseEnv" . | nindent 12 }}
+            - name: RATE
+              value: {{ .Values.enrich.rate | quote }}
+          ports:
+            - containerPort: 9102
+              name: metrics
+          resources:
+            {{- toYaml .Values.enrich.resources | nindent 12 }}
+{{- end }}
