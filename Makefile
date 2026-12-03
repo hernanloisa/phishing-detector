@@ -233,3 +233,29 @@ phishing-stream: ## TFI stage 5: CT consumer -> API (make phishing-stream API_KE
 
 phishing-enrich: ## TFI stage 5: DNS enrichment of the flagged stream domains (needs DATABASE_URL)
 	cd phishing && $(PHISHING_PY) python -m stream.enrich
+
+# Stage 6: the whole service on a local k3d cluster. registry/ and
+# data/processed/ of this repo are mounted on every node (values-k3s.yaml).
+#   make phishing-k3d-up phishing-k3d-secrets phishing-k3d-deploy MODEL_VERSION=v...
+PHISHING_K3D := phishing
+.PHONY: phishing-image phishing-k3d-up phishing-k3d-secrets phishing-k3d-deploy phishing-k3d-down
+
+phishing-image: ## TFI stage 6: build the phishing image (phishing:local)
+	docker build -t phishing:local phishing/
+
+phishing-k3d-up: phishing-image ## TFI stage 6: k3d cluster with the registry mounted, image imported
+	k3d cluster create $(PHISHING_K3D) --agents 1 --wait -v "$(CURDIR)/registry:/mnt/phishing/registry@all" -v "$(CURDIR)/data/processed:/mnt/phishing/known@all"
+	k3d image import phishing:local -c $(PHISHING_K3D)
+
+phishing-k3d-secrets: ## TFI stage 6: random secrets, created only if missing (never rotated by accident)
+	@kubectl get secret phishing-postgres >/dev/null 2>&1 || kubectl create secret generic phishing-postgres --from-literal=password="$$(openssl rand -hex 24)"
+	@kubectl get secret phishing-api-keys >/dev/null 2>&1 || { stream=$$(openssl rand -hex 16); kubectl create secret generic phishing-api-keys --from-literal=api-keys="dev=$$(openssl rand -hex 16),certstream=$$stream" --from-literal=stream-key="$$stream"; }
+	@echo "dev key: kubectl get secret phishing-api-keys -o jsonpath='{.data.api-keys}' | base64 -d"
+
+phishing-k3d-deploy: ## TFI stage 6: PostgreSQL, then the service (make phishing-k3d-deploy MODEL_VERSION=v...)
+	@test -n "$(MODEL_VERSION)" || { echo "usage: make phishing-k3d-deploy MODEL_VERSION=<registry version>"; exit 1; }
+	helm upgrade --install phishing-postgres helm/charts/phishing-postgres -f helm/charts/phishing-postgres/values-k3s.yaml --wait --timeout 3m
+	helm upgrade --install phishing helm/charts/phishing -f helm/charts/phishing/values-k3s.yaml --set model.version=$(MODEL_VERSION) --wait --timeout 5m
+
+phishing-k3d-down: ## TFI stage 6: delete the local cluster (and its volumes)
+	k3d cluster delete $(PHISHING_K3D)
