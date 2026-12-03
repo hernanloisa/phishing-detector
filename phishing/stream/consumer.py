@@ -2,9 +2,9 @@
 
     certstream-server-go --WebSocket--> reader --queue--> workers --HTTP--> /v1/check
 
-The reader cleans and deduplicates every message (stream/pipeline.py) and never waits; the workers send batches to the API with source "stream" (the
-API stores only the flagged ones). The consumer is just another client of the shared service, with its own API key: its load is what makes the API scale.
-
+The reader cleans every message, skips known domains and recent repeats (stream/pipeline.py) and never waits; the workers send batches to the API
+with source "stream" (the API stores only the flagged ones). The consumer is just another client of the shared service, with its own API key: its load is
+what makes the API scale.
 Failures:
   - WebSocket closed: reconnect with backoff (1, 2, 4 ... 30 s).
   - API 429: wait what Retry-After says. 5xx or no connection: backoff. After MAX_RETRIES the batch is dropped and counted (api_unavailable).
