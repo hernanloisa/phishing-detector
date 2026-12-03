@@ -28,6 +28,7 @@ Request:
 
 - `domains`: de 1 a 1000 elementos (`MAX_BATCH`). Puede ser un dominio o una URL completa: el servicio normaliza (saca esquema, `www`, puerto, ruta y usuario, como en `http://paypal.com@evil-site.xyz` → `evil-site.xyz`). Máximo 2048 caracteres por elemento.
 - `threshold`: opcional, entre 0 y 1. Si no viene, se usa el umbral por defecto del servidor (0,5).
+- `source`: opcional, `"api"` (por defecto) o `"stream"`. Lo usa el consumidor del flujo de Certificate Transparency (etapa 5). Con `"api"` se guarda cada verificación; con `"stream"`, solo los dominios marcados y una muestra al azar del 1% del resto (ver `05-flujo.md`).
 
 Response (200), respuesta real del modelo `v20261130_211552`:
 
@@ -99,7 +100,7 @@ Hay que separar dos cosas: qué hace el servicio cuando algo anda mal, y qué ha
 |---|---|---|
 | Filtro de correo, en línea (extrae los links de cada mail y verifica sus dominios antes de entregarlo) | **fail-open**: si el servicio no responde, entregar el mail igual, registrar que sus links no se verificaron y verificarlos cuando el servicio vuelva (por ejemplo, para marcar o mover el mail después) | Retener todo el correo durante una caída cuesta más que dejar pasar mails sin verificar durante unos minutos. Además, esta es una primera capa: hay otras defensas detrás (el análisis de contenido del propio filtro, el usuario). |
 | Extensión de navegador | **fail-open con aviso**: dejar navegar e indicar que el dominio no pudo verificarse | Lo mismo: cortar la navegación ante cada caída haría que el usuario desactive la extensión. |
-| Consumidor del flujo de dominios nuevos (etapa 5) | **ni open ni closed: reintentar sin perder datos** | No hay un usuario esperando. Los dominios quedan en cola y se verifican cuando el servicio vuelve. Lo importante es no perder ninguno. |
+| Consumidor del flujo de dominios nuevos (etapa 5) | **reintentar con memoria acotada** | No hay un usuario esperando: ante 429 o 503 reintenta con espera creciente. La cola y la deduplicación tienen tamaño fijo, así que en una caída larga se pierden dominios. No se ocultan: se cuentan en `stream_domains_dropped_total` (ver `05-flujo.md`). |
 | Un proceso de alto riesgo (por ejemplo, aprobar un pago hacia un dominio) | **fail-closed**: no aprobar sin verificación | Ahí el costo de dejar pasar un phishing es mayor que el de una demora. |
 
 Para cualquier cliente: usar un **timeout corto**, reintentar solo ante 429 (respetando `Retry-After`) y 503 (con backoff), y **no reintentar 4xx**. El valor del timeout se fija con los resultados de las pruebas de carga (etapa 11).

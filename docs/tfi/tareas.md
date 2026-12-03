@@ -47,9 +47,10 @@ Lo marcado como *adaptar* ya existe en el template de la cátedra y se ajusta al
 - [x] Documento de decisiones `docs/tfi/04-base-de-datos.md`
 
 ## Etapa 5 — Flujo de la primera capa (P)
-- [ ] Listener de CertStream, cola y workers
-- [ ] Enriquecimiento DNS y edad del dominio solo para sospechosos
-- [ ] Dominios recién registrados (lista diaria)
+- [x] Listener de CertStream (servidor propio), cola y workers; filtros de conocidos y repetidos
+- [x] Enriquecimiento DNS solo para sospechosos (la edad del dominio queda fuera: ver `05-flujo.md`, sección 7)
+- [x] ~~Dominios recién registrados (lista diaria)~~ fuera de alcance: CT cumple esa función (ver `05-flujo.md`, sección 7)
+- [x] Medición del flujo real y del cambio de distribución; documento `docs/tfi/05-flujo.md`
 
 ## Etapa 6 — Contenedores y Kubernetes local (C 3) — *adaptar* Dockerfile y `helm/charts/model`
 - [ ] Imágenes livianas, dependencias fijadas, sin secretos

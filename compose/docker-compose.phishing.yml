@@ -1,12 +1,14 @@
-# TFI stage 4: PostgreSQL for local development and tests of the phishing service.
-# In the cluster the same database runs as a StatefulSet (Helm chart, stage 4/7).
+# TFI: local services of the phishing service.
+#   postgres    stage 4: PostgreSQL for development and tests. In the cluster it runs as a StatefulSet (helm/charts/phishing-postgres).
+#   certstream  stage 5: certstream-server-go reads the public Certificate Transparency logs and publishes the domains of every new
+#               certificate over a WebSocket (ws://127.0.0.1:8090/domains-only).
 #
 #   export POSTGRES_PASSWORD=...        # any local password, never committed
 #   docker compose -f compose/docker-compose.phishing.yml up -d --wait
 #   docker compose -f compose/docker-compose.phishing.yml down      # keeps the data
 #   docker compose -f compose/docker-compose.phishing.yml down -v   # ALSO deletes the data
 #
-# PG_PORT changes the port on your machine if 5432 is already taken.
+# PG_PORT / CERTSTREAM_PORT change the ports on your machine if they are taken.
 name: phishing
 
 services:
@@ -26,6 +28,13 @@ services:
       interval: 2s
       timeout: 3s
       retries: 15
+    restart: unless-stopped
+
+  certstream:
+    # Exact version, never latest. 8090 on this machine because the API uses 8080.
+    image: 0rickyy0/certstream-server-go:v1.10.1
+    ports:
+      - "127.0.0.1:${CERTSTREAM_PORT:-8090}:8080"
     restart: unless-stopped
 
 volumes:

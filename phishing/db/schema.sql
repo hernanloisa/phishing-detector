@@ -77,3 +77,11 @@ JOIN (SELECT hostname, min(checked_at) AS first_flagged_at
       WHERE is_phishing
       GROUP BY hostname) AS f USING (hostname)
 WHERE l.is_phishing;
+
+-- DNS enrichment of the stream's flagged domains (stage 5, stream/enrich.py).
+-- NULL = not looked up yet. Added with IF NOT EXISTS so the file stays idempotent.
+ALTER TABLE predictions ADD COLUMN IF NOT EXISTS resolves boolean;     -- has an A or AAAA record
+ALTER TABLE predictions ADD COLUMN IF NOT EXISTS has_mx boolean;       -- registrable domain receives mail
+ALTER TABLE predictions ADD COLUMN IF NOT EXISTS enriched_at timestamptz;
+CREATE INDEX IF NOT EXISTS predictions_to_enrich ON predictions (checked_at)
+    WHERE source = 'stream' AND is_phishing AND enriched_at IS NULL;
