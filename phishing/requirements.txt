@@ -13,3 +13,4 @@ psycopg[binary]==3.3.9
 psycopg-pool==3.3.3
 websockets==17.4
 httpx==0.29.0
+dnspython==2.9.2
