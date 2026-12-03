@@ -196,7 +196,7 @@ phishing-stage2: test-phishing phishing-combine phishing-structure phishing-tune
 .PHONY: phishing-serve
 
 phishing-serve: ## TFI stage 3: run the API (make phishing-serve MODEL_VERSION=v... API_KEYS=name=key)
-	@test -n "$(MODEL_VERSION)" -a -n "$(API_KEYS)" || { echo "usage: make phishing-serve MODEL_VERSION=v20261130_211552 API_KEYS=dev=dev-key"; exit 1; }
+	@test -n "$(MODEL_VERSION)" -a -n "$(API_KEYS)" || { echo "usage: make phishing-serve MODEL_VERSION=<registry version> API_KEYS=<client>=<key>"; exit 1; }
 	cd phishing && MODEL_VERSION=$(MODEL_VERSION) API_KEYS=$(API_KEYS) $(PHISHING_PY) python -m service.api
 
 # Stage 4: PostgreSQL. Local database with Compose (needs POSTGRES_PASSWORD);
