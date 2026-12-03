@@ -6,26 +6,34 @@
 #        --from-literal=api-keys="<client>=<key>,certstream=<stream key>" \
 #        --from-literal=stream-key="<stream key>"
 #      (the PostgreSQL password is the Secret phishing-postgres of that chart)
-#   2) helm upgrade --install phishing helm/charts/phishing --set model.version=v...
-#      k3s / k3d: add -f helm/charts/phishing/values-k3s.yaml
+#   2) GKE: make phishing-gke-deploy MODEL_VERSION=v... IMAGE_TAG=<commit sha>
+#      (it passes image.repository, model.bucket, knownDomains.bucket and serviceAccount.gcpServiceAccount from the Terraform outputs)
+#      k3s / k3d: -f helm/charts/phishing/values-k3s.yaml instead
 #
 # Install it with the release name "phishing" so the names in the docs match.
 image:
-  # Artifact Registry path: <REGION>-docker.pkg.dev/<PROJECT_ID>/<repo>/phishing
+  # Artifact Registry path: <REGION>-docker.pkg.dev/<PROJECT_ID>/phishing/phishing
   repository: phishing
-  tag: ""  # required: the image built by CI for a commit, never latest
+  tag: ""  # required: the image built for a commit, never latest
   pullPolicy: IfNotPresent
 
 model:
   # Explicit registry version (never latest). Changing it = a rollout.
   version: ""
-  # Where the registry lives on the node (k3d mounts ../registry there).
-  # GKE (stage 7) downloads it from Cloud Storage instead.
-  hostPath: ""
+  # Where the registry comes from, one of the two:
+  hostPath: ""  # k3d: a node directory (make phishing-k3d-up mounts registry/ there)
+  bucket: ""    # GKE: gs://<bucket>/registry/<version>/ is downloaded when a pod starts
 
 # Known registrable domains for the consumer (analysis/known_domains.py).
 knownDomains:
-  hostPath: ""
+  hostPath: ""  # k3d
+  bucket: ""    # GKE: gs://<bucket>/known/known_domains.txt
+
+serviceAccount:
+  name: phishing
+  # GKE: the Google service account the pods act as through Workload Identity
+  # (terraform output runtime_service_account). Empty in k3d.
+  gcpServiceAccount: ""
 
 secrets:
   apiKeys: phishing-api-keys     # keys: api-keys, stream-key

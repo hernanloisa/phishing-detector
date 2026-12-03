@@ -1,4 +1,7 @@
-# Schema and model versions, before the API (re)starts. A Helm hook: on every install/upgrade this Job runs and must finish before the Deployments change.
+# Schema and model versions. A Helm hook: on every upgrade it runs and must
+# finish BEFORE the Deployments change; on the first install it runs right
+# after them (it needs the service account the install creates), and until
+# it ends the API answers but cannot store (see docs/tfi/04).
 #   1) db.migrate        applies db/schema.sql (idempotent, advisory lock)
 #   2) register-all      copies the registry versions into model_versions
 #   3) activate          marks model.version as the active one
@@ -10,7 +13,7 @@ metadata:
   labels:
     app.kubernetes.io/name: phishing-migrate
   annotations:
-    "helm.sh/hook": pre-install,pre-upgrade
+    "helm.sh/hook": post-install,pre-upgrade
     "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
 spec:
   backoffLimit: 3
@@ -20,6 +23,8 @@ spec:
         app.kubernetes.io/name: phishing-migrate
     spec:
       restartPolicy: Never
+      serviceAccountName: {{ .Values.serviceAccount.name }}
+      {{- include "phishing.fetchModel" . | nindent 6 }}
       containers:
         - name: migrate
           image: {{ include "phishing.image" . }}

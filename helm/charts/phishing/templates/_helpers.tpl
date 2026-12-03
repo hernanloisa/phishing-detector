@@ -26,10 +26,38 @@ Fully qualified name. If the release name already contains the chart name
   value: "postgresql://{{ .Values.database.user }}:$(POSTGRES_PASSWORD)@{{ .Values.database.host }}:5432/{{ .Values.database.name }}"
 {{- end -}}
 
-{{/* The model registry, read-only. */}}
+{{/* The model registry: a node directory (k3d) or an emptyDir filled from the bucket (GKE). */}}
 {{- define "phishing.registryVolume" -}}
 - name: registry
+{{- if .Values.model.hostPath }}
   hostPath:
-    path: {{ required "model.hostPath: where the registry is on the node" .Values.model.hostPath }}
+    path: {{ .Values.model.hostPath }}
     type: Directory
+{{- else if .Values.model.bucket }}
+  emptyDir: {}
+{{- else }}
+{{- fail "set model.hostPath (k3d) or model.bucket (GKE)" }}
+{{- end }}
+{{- end -}}
+
+{{/* GKE: init container that downloads model.version from the bucket (no keys: Workload Identity). */}}
+{{- define "phishing.fetchModel" -}}
+{{- if and .Values.model.bucket (not .Values.model.hostPath) }}
+initContainers:
+  - name: fetch-model
+    image: {{ include "phishing.image" . }}
+    imagePullPolicy: {{ .Values.image.pullPolicy }}
+    command:
+      - python
+      - -m
+      - service.gcs_fetch
+      - --bucket={{ .Values.model.bucket }}
+      - --dest=/registry
+      - --strip=registry/
+      - registry/{{ required "model.version: an explicit registry version" .Values.model.version }}/model.joblib
+      - registry/{{ .Values.model.version }}/metadata.json
+    volumeMounts:
+      - name: registry
+        mountPath: /registry
+{{- end }}
 {{- end -}}
