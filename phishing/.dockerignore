@@ -1,0 +1,9 @@
+# Keep the build context small and free of local artifacts.
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+tests/
+analysis/
+*.joblib
+*.csv.zip
