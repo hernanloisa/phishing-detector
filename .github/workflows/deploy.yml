@@ -1,126 +1,111 @@
-# Class 8 (caso integrador): Terraform (network + GKE) and then the Helm
-# charts, with an image tag that ci.yml already pushed. Manual trigger only:
-#   Actions > deploy > Run workflow > env=dev, image_tag=<git sha or vX.Y.Z>, charts=<the charts your lab asks for>
+# TFI stage 8: deploy an image of the phishing service, already published by
+# ci.yml, to the GKE cluster that is ALREADY running. Manual trigger only:
+#   Actions > deploy > Run workflow (branch main) > image_tag, model_version
 #
-# Prerequisites (docs/clase-08.md has the commands):
-#   - the tfstate bucket gs://<GCP_PROJECT_ID>-tfstate exists;
-#   - repository variables GCP_PROJECT_ID, GCP_WORKLOAD_IDENTITY_PROVIDER and
-#     GCP_DEPLOY_SERVICE_ACCOUNT (or GCP_SERVICE_ACCOUNT); optional GCP_REGION
-#     (default us-central1), GCP_ZONE (default us-central1-a),
-#     AR_REPOSITORY (default infra-cloud-template);
-#   - that service account can run Terraform and talk to GKE (roles
-#     compute.admin, container.admin, artifactregistry.admin,
-#     iam.serviceAccountUser and storage.objectAdmin on the bucket). The class-4
-#     ci-artifact-writer account (artifactregistry.writer only) is NOT enough.
-#   - GitHub Environments named dev and prod. A required reviewer on them is
-#     the manual approval gate, but it needs a public repo (or a paid plan).
+# On purpose it does NOT:
+#   - run Terraform: the cluster, and its cost, is turned on and off from your
+#     terminal (make phishing-gke-on / phishing-gke-off), never from GitHub;
+#   - create secrets: make phishing-gke-secrets creates them once, from your
+#     terminal, so no password ever goes through GitHub. Here it only checks
+#     that they exist.
+#
+# Identity: phishing-ci-deployer (roles/container.developer: it can deploy to
+# an existing cluster, it cannot create or delete one), lent only to runs of
+# refs/heads/main of this repository (terraform/envs/phishing/ci.tf).
+#
+# Repository variables: GCP_PROJECT_ID, GCP_WORKLOAD_IDENTITY_PROVIDER,
+# GCP_DEPLOY_SERVICE_ACCOUNT, GKE_CLUSTER; optional GCP_REGION (us-central1),
+# GCP_ZONE (us-central1-a), AR_REPOSITORY (phishing).
 name: deploy
 
 on:
   workflow_dispatch:
     inputs:
-      env:
-        description: "Terraform env (dev or prod)"
-        required: true
-        default: dev
-        type: choice
-        options: [dev, prod]
       image_tag:
         description: "Image tag pushed by ci.yml: the full git sha or vX.Y.Z (never latest)"
         required: true
         type: string
-      charts:
-        description: "Charts to deploy (space separated, those missing in helm/charts are skipped). Default: servicio-patron."
-        required: false
-        default: "servicio-patron"
+      model_version:
+        description: "Model version in the registry bucket, e.g. v20261130_211552 (never latest)"
+        required: true
         type: string
 
 permissions:
   contents: read
   id-token: write
 
+# Two deploys at the same time would race on the same Helm releases.
+concurrency:
+  group: deploy-phishing
+  cancel-in-progress: false
+
 env:
   PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
   REGION: ${{ vars.GCP_REGION || 'us-central1' }}
   ZONE: ${{ vars.GCP_ZONE || 'us-central1-a' }}
-  AR_REPO: ${{ vars.AR_REPOSITORY || 'infra-cloud-template' }}
-  TF_ENV: ${{ inputs.env }}
+  AR_REPO: ${{ vars.AR_REPOSITORY || 'phishing' }}
+  CLUSTER: ${{ vars.GKE_CLUSTER }}
   IMAGE_TAG: ${{ inputs.image_tag }}
+  MODEL_VERSION: ${{ inputs.model_version }}
 
 jobs:
-  terraform:
+  deploy:
     runs-on: ubuntu-latest
-    environment: ${{ inputs.env }} # manual-approval gate (if your plan allows it)
-    defaults:
-      run:
-        working-directory: terraform/envs/${{ inputs.env }}
     steps:
       - uses: actions/checkout@v4
 
       - name: Check inputs and variables
         run: |
-          [ -n "$PROJECT_ID" ] || { echo "::error::repository variable GCP_PROJECT_ID is empty"; exit 1; }
-          case "$IMAGE_TAG" in
-            latest|"") echo "::error::image_tag must be a git sha or vX.Y.Z pushed by ci.yml"; exit 1 ;;
-          esac
+          fail() { echo "::error::$1"; exit 1; }
+          [ "$GITHUB_REF" = refs/heads/main ] || fail "run it from main: the deployer identity only trusts refs/heads/main"
+          [ -n "$PROJECT_ID" ] || fail "repository variable GCP_PROJECT_ID is empty"
+          [ -n "$CLUSTER" ] || fail "repository variable GKE_CLUSTER is empty"
+          echo "$IMAGE_TAG" | grep -Eq '^([0-9a-f]{7,40}|v[0-9]+\.[0-9]+\.[0-9]+)$' \
+            || fail "image_tag must be a git sha or vX.Y.Z pushed by ci.yml (never latest)"
+          echo "$MODEL_VERSION" | grep -Eq '^v[0-9]{8}_[0-9]{6}$' \
+            || fail "model_version must be a registry version like v20261130_211552 (never latest)"
 
       - id: auth
         uses: google-github-actions/auth@v2
         with:
           workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
-          service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT || vars.GCP_SERVICE_ACCOUNT }}
+          service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
 
-      - uses: hashicorp/setup-terraform@v3
-
-      - name: terraform init
-        run: terraform init -input=false -backend-config="bucket=${PROJECT_ID}-tfstate"
-
-      - name: terraform plan
-        run: |
-          terraform plan -input=false -out=tfplan \
-            -var="project_id=$PROJECT_ID" \
-            -var="region=$REGION" \
-            -var="zone=$ZONE" \
-            -var="enable_gke=true" \
-            -var="servicio_patron_image=$REGION-docker.pkg.dev/$PROJECT_ID/$AR_REPO/app:$IMAGE_TAG"
-
-      # Applies exactly the plan above (the reviewer of the environment, if
-      # any, approved this run before the job started).
-      - name: terraform apply
-        run: terraform apply -input=false tfplan
-
-  helm:
-    needs: terraform
-    runs-on: ubuntu-latest
-    environment: ${{ inputs.env }}
-    steps:
-      - uses: actions/checkout@v4
-
-      - id: auth
-        uses: google-github-actions/auth@v2
-        with:
-          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
-          service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT || vars.GCP_SERVICE_ACCOUNT }}
-
+      # Fails here, before touching anything, if the cluster is off.
       - uses: google-github-actions/get-gke-credentials@v2
         with:
-          cluster_name: infra-cloud-${{ inputs.env }}-gke
+          cluster_name: ${{ env.CLUSTER }}
           location: ${{ env.ZONE }}
           project_id: ${{ env.PROJECT_ID }}
 
       - uses: azure/setup-helm@v4
+        with:
+          version: v3.19.0 # pinned, like every other tool
 
-      - name: helm upgrade --install
-        env:
-          CHARTS: ${{ inputs.charts }}
+      - name: Check the secrets exist
         run: |
-          for chart in $CHARTS; do
-            [ -d "helm/charts/$chart" ] || { echo "skip $chart (not in helm/charts)"; continue; }
-            image="$chart"
-            [ "$chart" = servicio-patron ] && image=app
-            helm upgrade --install "$chart" "helm/charts/$chart" \
-              --set image.repository="$REGION-docker.pkg.dev/$PROJECT_ID/$AR_REPO/$image" \
-              --set image.tag="$IMAGE_TAG" \
-              --wait --timeout 5m
-          done
+          kubectl get secret phishing-postgres phishing-api-keys >/dev/null \
+            || { echo "::error::secrets missing: run make phishing-gke-secrets from your terminal first"; exit 1; }
+
+      # Same releases and values as make phishing-gke-deploy. The bucket and the
+      # runtime service account have fixed names in terraform/envs/phishing.
+      - name: helm upgrade --install
+        run: |
+          helm upgrade --install phishing-postgres helm/charts/phishing-postgres --wait --timeout 5m
+          helm upgrade --install phishing helm/charts/phishing --wait --timeout 10m \
+            --set model.version="$MODEL_VERSION" \
+            --set image.repository="$REGION-docker.pkg.dev/$PROJECT_ID/$AR_REPO/phishing" \
+            --set image.tag="$IMAGE_TAG" \
+            --set model.bucket="$PROJECT_ID-phishing-registry" \
+            --set knownDomains.bucket="$PROJECT_ID-phishing-registry" \
+            --set serviceAccount.gcpServiceAccount="phishing-runtime@$PROJECT_ID.iam.gserviceaccount.com"
+
+      - name: What is running
+        run: |
           kubectl get pods,svc,hpa,pvc
+          {
+            echo "### Deployed"
+            echo "- image: \`$AR_REPO/phishing:$IMAGE_TAG\`"
+            echo "- model: \`$MODEL_VERSION\`"
+            echo "- cluster: \`$CLUSTER\` ($ZONE)"
+          } >> "$GITHUB_STEP_SUMMARY"
