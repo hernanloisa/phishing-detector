@@ -65,7 +65,12 @@ Lo marcado como *adaptar* ya existe en el template de la cátedra y se ajusta al
 - [x] Documento de decisiones `docs/tfi/07-gcp.md`
 
 ## Etapa 8 — CI/CD (C 3) — *adaptar* `ci.yml` y `deploy.yml`
-- [ ] Sumar `phishing/` a tests, build y publish con OIDC
+- [x] Sumar `phishing/` a tests (con PostgreSQL) y build (prueba de humo: `/healthz` 503 sin modelo)
+- [x] Identidad sin llaves: federación restringida al repo, publicador y desplegador separados (`ci.tf`)
+- [ ] Publish con OIDC: `phishing:<sha>` en Artifact Registry (se verifica con el primer push a `main`)
+- [x] `deploy.yml` manual, solo desde `main`, sin Terraform ni secretos en GitHub
+- [ ] Primer despliegue desde Actions en GKE (⚠️ cobra: con el cluster prendido)
+- [x] Documentar en `08-cicd.md`
 - [x] Sacar las cargas de otras aulas (`pow/`, `contracts/`)
 
 ## Etapa 9 — Observabilidad y escalado (C, P) — *adaptar* `observability/`
