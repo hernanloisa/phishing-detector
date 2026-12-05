@@ -66,7 +66,7 @@ Lo marcado como *adaptar* ya existe en el template de la cátedra y se ajusta al
 
 ## Etapa 8 — CI/CD (C 3) — *adaptar* `ci.yml` y `deploy.yml`
 - [ ] Sumar `phishing/` a tests, build y publish con OIDC
-- [ ] Sacar las cargas de otras aulas (`pow/`, `contracts/`)
+- [x] Sacar las cargas de otras aulas (`pow/`, `contracts/`)
 
 ## Etapa 9 — Observabilidad y escalado (C, P) — *adaptar* `observability/`
 - [ ] Dashboard del servicio y alertas propias del caso

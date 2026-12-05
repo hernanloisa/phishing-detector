@@ -1,5 +1,5 @@
 # CI/CD (class 4, adapted for the TFI).
-#   1) pytest for app/, model/, the Anvil exporter and phishing/ (with a throwaway PostgreSQL, so the database tests run instead of being skipped)
+#   1) pytest for app/, model/ and phishing/ (with a throwaway PostgreSQL, so the database tests run instead of being skipped)
 #   2) docker build + smoke test (/healthz) for each image
 #   3) on a push to main or a vX.Y.Z tag: push the phishing image to Artifact Registry, authenticated via Workload Identity Federation (OIDC). No JSON key.
 #
@@ -30,7 +30,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        service: [app, model, observability/anvil-exporter, phishing]
+        service: [app, model, phishing]
     # TFI: a throwaway PostgreSQL next to the job, so the database tests of
     #phishing/ run instead of being skipped. Same image as compose/ and the cluster.
     services:

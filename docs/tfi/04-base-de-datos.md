@@ -46,7 +46,7 @@ Costo de esta decisión: si un pod queda fuera de servicio justo después de res
 
 ## 5. Despliegue: StatefulSet con volumen persistente
 
-Chart `helm/charts/phishing-postgres/`, con el mismo patrón que el chart `anvil` del template:
+Chart `helm/charts/phishing-postgres/`, con el mismo patrón que el chart `anvil` del template original (lo sacamos en la etapa 8 junto con el resto del aula de blockchain):
 
 - **StatefulSet + PVC:** el disco sobrevive al pod. Un reinicio o un cambio de nodo vuelve a montar los mismos datos.
 - **Una réplica.** Varias requieren replicación primario/réplica. El que escala es la API.
