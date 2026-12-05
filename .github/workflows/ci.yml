@@ -1,21 +1,18 @@
-# Class 4 (CI/CD with GitHub Actions and OIDC).
-#   1) pytest for app/, model/, pow/ and the Anvil exporter
-#   2) docker build + smoke test (/healthz) for each service
-#   3) on a push to main or a vX.Y.Z tag: push to Artifact Registry,
-#      authenticated via Workload Identity Federation (OIDC). No JSON key.
+# CI/CD (class 4, adapted for the TFI).
+#   1) pytest for app/, model/, the Anvil exporter and phishing/ (with a throwaway PostgreSQL, so the database tests run instead of being skipped)
+#   2) docker build + smoke test (/healthz) for each image
+#   3) on a push to main or a vX.Y.Z tag: push the phishing image to Artifact Registry, authenticated via Workload Identity Federation (OIDC). No JSON key.
 #
-# Tags pushed (scripts/compute-tags.sh): every push -> :<git sha>;
-# a tag vX.Y.Z -> also :vX.Y.Z. There is no :latest (a moving tag is not a version).
-#   git tag v0.1.0 && git push origin v0.1.0
+# Tags pushed (scripts/compute-tags.sh): every push -> :<git sha>; a tag vX.Y.Z -> also :vX.Y.Z. There is no :latest (a moving tag is not a version).
 #
 # REPOSITORY VARIABLES (Settings > Secrets and variables > Actions > Variables).
-# They are identifiers, not secrets. Until GCP_PROJECT_ID exists the publish
-# job is SKIPPED (grey), so a fresh copy of the template stays green.
-#   GCP_PROJECT_ID                  e.g. "mi-proyecto-123"
-#   GCP_WORKLOAD_IDENTITY_PROVIDER  projects/<NUMBER>/locations/global/workloadIdentityPools/<pool>/providers/<provider>
-#   GCP_SERVICE_ACCOUNT             e.g. "ci-artifact-writer@mi-proyecto-123.iam.gserviceaccount.com"
+# They are identifiers, not secrets; Terraform prints them (terraform/envs/phishing, outputs github_*). Until GCP_PROJECT_ID exists the
+# publish job is SKIPPED (grey).
+#   GCP_PROJECT_ID                  the GCP project
+#   GCP_WORKLOAD_IDENTITY_PROVIDER  output github_workload_identity_provider
+#   GCP_SERVICE_ACCOUNT             output github_publisher_service_account
 #   GCP_REGION                      optional, default us-central1
-#   AR_REPOSITORY                   optional, default infra-cloud-template
+#   AR_REPOSITORY                   optional, default phishing
 name: ci
 
 on:
@@ -33,9 +30,9 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        service: [app, model, pow, observability/anvil-exporter, phishing]
+        service: [app, model, observability/anvil-exporter, phishing]
     # TFI: a throwaway PostgreSQL next to the job, so the database tests of
-    # phishing/ run instead of being skipped. Same image as compose/ and the cluster.
+    #phishing/ run instead of being skipped. Same image as compose/ and the cluster.
     services:
       postgres:
         image: postgres:18.7-alpine
@@ -69,28 +66,41 @@ jobs:
         include:
           - service: app
             port: 8080
+            expect: "200"
           - service: model
             port: 8081
-          - service: pow
-            port: 8090
+            expect: "200"
+          # The phishing image carries no model (it is mounted or downloaded at run time), so without MODEL_VERSION /healthz must answer 503: the
+          #service starts and fails closed instead of answering without a model.
+          - service: phishing
+            port: 8080
+            expect: "503"
     steps:
       - uses: actions/checkout@v4
 
       - name: docker build ${{ matrix.service }}
         run: docker build -t "${{ matrix.service }}:${{ github.sha }}" "./${{ matrix.service }}"
 
-      - name: Smoke test (GET /healthz)
+      - name: Smoke test (GET /healthz answers ${{ matrix.expect }})
         env:
           IMAGE: ${{ matrix.service }}:${{ github.sha }}
           PORT: ${{ matrix.port }}
+          EXPECT: ${{ matrix.expect }}
         run: |
           docker run -d --name smoke -p "$PORT:$PORT" "$IMAGE"
           # Retry for up to ~30 s instead of a fixed sleep: runners vary.
-          if ! curl -sf --retry 30 --retry-delay 1 --retry-all-errors "http://localhost:$PORT/healthz"; then
-            echo "::error::the container did not answer /healthz. Its logs:"
+          code=000
+          for _ in $(seq 30); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:$PORT/healthz" || true)
+            [ "$code" = "$EXPECT" ] && break
+            sleep 1
+          done
+          if [ "$code" != "$EXPECT" ]; then
+            echo "::error::/healthz answered $code, expected $EXPECT. The container logs:"
             docker logs smoke
             exit 1
           fi
+          echo "/healthz answered $code as expected"
           docker rm -f smoke
 
   publish:
@@ -103,10 +113,11 @@ jobs:
       id-token: write # lets THIS job ask GitHub for an OIDC token
     strategy:
       matrix:
-        service: [app, model, pow]
+        # Only the TFI image is published; app/ and model/ are still tested and built.
+        service: [phishing]
     env:
       REGION: ${{ vars.GCP_REGION || 'us-central1' }}
-      AR_REPO: ${{ vars.AR_REPOSITORY || 'infra-cloud-template' }}
+      AR_REPO: ${{ vars.AR_REPOSITORY || 'phishing' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -121,8 +132,8 @@ jobs:
             *) echo "::error::GCP_WORKLOAD_IDENTITY_PROVIDER must be the full name: projects/<NUMBER>/locations/global/workloadIdentityPools/<pool>/providers/<provider>"; exit 1 ;;
           esac
 
-      # GitHub issues a short-lived token; GCP verifies it against the
-      # provider and lets us impersonate the service account. Nothing stored.
+      # GitHub issues a short-lived token; GCP verifies it against the provider (only this repository is accepted) and lends the publisher
+      # service account (it can only push to the phishing repository).
       - id: auth
         uses: google-github-actions/auth@v2
         with:
