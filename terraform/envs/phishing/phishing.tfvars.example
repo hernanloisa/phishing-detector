@@ -10,3 +10,6 @@ budget_usd = 20
 
 # The cluster costs money while it exists: true to work, false to turn it off.
 enable_gke = false
+
+# Stage 8: the only GitHub repository allowed to authenticate (CI/CD).
+github_repository = "owner/name"

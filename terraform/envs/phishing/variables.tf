@@ -55,3 +55,8 @@ variable "k8s_service_account" {
   type        = string
   default     = "phishing"
 }
+
+variable "github_repository" {
+  description = "owner/name of the GitHub repository allowed to authenticate (Workload Identity Federation)."
+  type        = string
+}
