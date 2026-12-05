@@ -67,7 +67,8 @@ Lo marcado como *adaptar* ya existe en el template de la cátedra y se ajusta al
 ## Etapa 8 — CI/CD (C 3) — *adaptar* `ci.yml` y `deploy.yml`
 - [x] Sumar `phishing/` a tests (con PostgreSQL) y build (prueba de humo: `/healthz` 503 sin modelo)
 - [x] Identidad sin llaves: federación restringida al repo, publicador y desplegador separados (`ci.tf`)
-- [ ] Publish con OIDC: `phishing:<sha>` en Artifact Registry (se verifica con el primer push a `main`)
+- [x] Publish con OIDC: `phishing:<sha>` en Artifact Registry (verificado con el merge de la etapa 8: `5603acf`)
+- [x] Política de limpieza del repositorio de imágenes (5 más recientes y tags `v*`; el resto, a los 7 días)
 - [x] `deploy.yml` manual, solo desde `main`, sin Terraform ni secretos en GitHub
 - [ ] Primer despliegue desde Actions en GKE (⚠️ cobra: con el cluster prendido)
 - [x] Documentar en `08-cicd.md`

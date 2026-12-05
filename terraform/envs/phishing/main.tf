@@ -64,6 +64,10 @@ module "artifact_registry" {
   region        = var.region
   repository_id = "phishing"
 
+  # Stage 8: CI pushes ~130 MB per merge to main. Keep the 5 most recent
+  # versions and every vX.Y.Z tag; delete the rest after 7 days.
+  cleanup_keep_recent = 5
+
   depends_on = [google_project_service.apis]
 }
 
