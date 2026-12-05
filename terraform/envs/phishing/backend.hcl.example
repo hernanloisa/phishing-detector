@@ -1,0 +1,4 @@
+# Copy to backend.hcl (git-ignored) and put YOUR bucket name:
+#   cp backend.hcl.example backend.hcl
+#   terraform init -backend-config=backend.hcl
+bucket = "my-project-id-tfstate"

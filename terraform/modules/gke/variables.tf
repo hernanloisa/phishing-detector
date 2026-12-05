@@ -43,3 +43,9 @@ variable "max_node_count" {
   type        = number
   default     = 3
 }
+
+variable "workload_identity_project" {
+  description = "Project id to enable Workload Identity (pods act as Google service accounts without keys). Empty = off, as in the classes."
+  type        = string
+  default     = ""
+}

@@ -67,6 +67,24 @@ spec:
         app: {{ include "phishing.fullname" . }}-consumer
         app.kubernetes.io/name: phishing-consumer
     spec:
+      serviceAccountName: {{ .Values.serviceAccount.name }}
+      {{- if and .Values.knownDomains.bucket (not .Values.knownDomains.hostPath) }}
+      initContainers:
+        - name: fetch-known-domains
+          image: {{ include "phishing.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command:
+            - python
+            - -m
+            - service.gcs_fetch
+            - --bucket={{ .Values.knownDomains.bucket }}
+            - --dest=/data
+            - --strip=known/
+            - known/known_domains.txt
+          volumeMounts:
+            - name: known
+              mountPath: /data
+      {{- end }}
       containers:
         - name: consumer
           image: {{ include "phishing.image" . }}
@@ -97,9 +115,15 @@ spec:
               readOnly: true
       volumes:
         - name: known
+          {{- if .Values.knownDomains.hostPath }}
           hostPath:
-            path: {{ required "knownDomains.hostPath: where known_domains.txt is on the node" .Values.knownDomains.hostPath }}
+            path: {{ .Values.knownDomains.hostPath }}
             type: Directory
+          {{- else if .Values.knownDomains.bucket }}
+          emptyDir: {}
+          {{- else }}
+          {{- fail "set knownDomains.hostPath (k3d) or knownDomains.bucket (GKE)" }}
+          {{- end }}
 {{- end }}
 {{- if .Values.enrich.enabled }}
 ---
@@ -122,6 +146,7 @@ spec:
         app: {{ include "phishing.fullname" . }}-enrich
         app.kubernetes.io/name: phishing-enrich
     spec:
+      serviceAccountName: {{ .Values.serviceAccount.name }}
       containers:
         - name: enrich
           image: {{ include "phishing.image" . }}

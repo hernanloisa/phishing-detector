@@ -21,6 +21,8 @@ spec:
         app: {{ include "phishing.fullname" . }}-api
         app.kubernetes.io/name: phishing-api
     spec:
+      serviceAccountName: {{ .Values.serviceAccount.name }}
+      {{- include "phishing.fetchModel" . | nindent 6 }}
       containers:
         - name: api
           image: {{ include "phishing.image" . }}

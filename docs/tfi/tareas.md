@@ -59,8 +59,10 @@ Lo marcado como *adaptar* ya existe en el template de la cátedra y se ajusta al
 - [x] Documento de decisiones `docs/tfi/06-contenedores.md`
 
 ## Etapa 7 — Infraestructura en GCP (C 3) — *adaptar* `terraform/`
-- [ ] GKE, Artifact Registry, bucket de modelos y cuentas de servicio
-- [ ] Alerta de presupuesto
+- [x] GKE, Artifact Registry, bucket de modelos y cuentas de servicio
+- [x] Alerta de presupuesto
+- [x] Prueba en GKE con Workload Identity y apagado verificado
+- [x] Documento de decisiones `docs/tfi/07-gcp.md`
 
 ## Etapa 8 — CI/CD (C 3) — *adaptar* `ci.yml` y `deploy.yml`
 - [ ] Sumar `phishing/` a tests, build y publish con OIDC

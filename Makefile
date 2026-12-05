@@ -21,7 +21,7 @@ K3D_ARGS      ?=
 # (for example model/ or pow/) does not break these targets.
 CHARTS        := $(notdir $(wildcard helm/charts/*))
 IMAGES        := $(foreach d,app model pow,$(if $(wildcard $(d)/Dockerfile),$(d))) anvil-exporter
-TF_ROOTS      := envs/dev envs/prod modules/network modules/vm modules/artifact-registry modules/gke
+TF_ROOTS      := envs/dev envs/prod envs/phishing modules/network modules/vm modules/artifact-registry modules/gke
 PYTEST        := uv run --python $(PYTHON) --with-requirements requirements.txt --with pytest --with httpx pytest -q
 
 .DEFAULT_GOAL := help
@@ -259,3 +259,46 @@ phishing-k3d-deploy: ## TFI stage 6: PostgreSQL, then the service (make phishing
 
 phishing-k3d-down: ## TFI stage 6: delete the local cluster (and its volumes)
 	k3d cluster delete $(PHISHING_K3D)
+
+# Stage 7: the service on GKE. Every value comes from the Terraform outputs.
+#   make phishing-gke-on                 COSTS MONEY from here (the cluster)
+#   make phishing-gke-push               image phishing:<commit> to Artifact Registry
+#   make phishing-gke-secrets phishing-gke-deploy MODEL_VERSION=v...
+#   make phishing-gke-off                uninstall, delete the PVC, destroy the cluster
+PHISHING_TFDIR := terraform/envs/phishing
+PHISHING_OUT = cd $(PHISHING_TFDIR) && terraform output -raw
+PHISHING_AR = $(shell $(PHISHING_OUT) artifact_registry_url)
+PHISHING_BUCKET = $(shell $(PHISHING_OUT) registry_bucket)
+PHISHING_SA = $(shell $(PHISHING_OUT) runtime_service_account)
+IMAGE_TAG ?= $(shell git rev-parse --short HEAD)
+PHISHING_ON_GKE = @kubectl config current-context | grep -q '^gke_' || { echo "kubectl is not pointing at GKE: run make phishing-gke-on first"; exit 1; }
+.PHONY: phishing-gke-on phishing-gke-push phishing-gke-secrets phishing-gke-deploy phishing-gke-off
+
+phishing-gke-on: ## TFI stage 7: COSTS MONEY. Create the GKE cluster and point kubectl at it
+	cd $(PHISHING_TFDIR) && terraform apply -var-file=phishing.tfvars -var enable_gke=true
+	$$(cd $(PHISHING_TFDIR) && terraform output -raw gke_get_credentials)
+
+phishing-gke-push: ## TFI stage 7: build and push phishing:<commit sha> to Artifact Registry
+	gcloud auth configure-docker us-central1-docker.pkg.dev --quiet
+	docker build -t $(PHISHING_AR)/phishing:$(IMAGE_TAG) phishing/
+	docker push $(PHISHING_AR)/phishing:$(IMAGE_TAG)
+
+phishing-gke-secrets: ## TFI stage 7: random secrets in GKE, created only if missing
+	$(PHISHING_ON_GKE)
+	@kubectl get secret phishing-postgres >/dev/null 2>&1 || kubectl create secret generic phishing-postgres --from-literal=password="$$(openssl rand -hex 24)"
+	@kubectl get secret phishing-api-keys >/dev/null 2>&1 || { stream=$$(openssl rand -hex 16); kubectl create secret generic phishing-api-keys --from-literal=api-keys="dev=$$(openssl rand -hex 16),certstream=$$stream" --from-literal=stream-key="$$stream"; }
+
+phishing-gke-deploy: ## TFI stage 7: PostgreSQL + the service on GKE (MODEL_VERSION=v...)
+	$(PHISHING_ON_GKE)
+	@test -n "$(MODEL_VERSION)" || { echo "usage: make phishing-gke-deploy MODEL_VERSION=<registry version>"; exit 1; }
+	helm upgrade --install phishing-postgres helm/charts/phishing-postgres --wait --timeout 5m
+	helm upgrade --install phishing helm/charts/phishing --wait --timeout 10m --set model.version=$(MODEL_VERSION) --set image.repository=$(PHISHING_AR)/phishing --set image.tag=$(IMAGE_TAG) --set model.bucket=$(PHISHING_BUCKET) --set knownDomains.bucket=$(PHISHING_BUCKET) --set serviceAccount.gcpServiceAccount=$(PHISHING_SA)
+
+phishing-gke-off: ## TFI stage 7: STOPS THE COST. Uninstall, delete the PVC (its disk), destroy the cluster
+	$(PHISHING_ON_GKE)
+	-helm uninstall phishing --wait
+	-helm uninstall phishing-postgres --wait
+	-kubectl delete pvc data-phishing-postgres-0 --wait=true
+	cd $(PHISHING_TFDIR) && terraform apply -var-file=phishing.tfvars -var enable_gke=false
+	gcloud container clusters list
+	gcloud compute disks list

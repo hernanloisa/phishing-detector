@@ -1,0 +1,12 @@
+# Copy to phishing.tfvars (git-ignored) and fill in YOUR values:
+#   cp phishing.tfvars.example phishing.tfvars
+project_id      = "my-project-id"
+billing_account = "XXXXXX-XXXXXX-XXXXXX" # gcloud billing projects describe <project-id>
+region          = "us-central1"
+zone            = "us-central1-a"
+
+# Monthly budget alert, in the billing account's currency (USD).
+budget_usd = 20
+
+# The cluster costs money while it exists: true to work, false to turn it off.
+enable_gke = false
