@@ -40,6 +40,8 @@ resource "google_project_service" "apis" {
     "iam.googleapis.com",
     "cloudresourcemanager.googleapis.com",
     "billingbudgets.googleapis.com",
+    "iamcredentials.googleapis.com", # GitHub Actions: short-lived tokens
+    "sts.googleapis.com",            # GitHub Actions: token exchange
   ])
   service            = each.value
   disable_on_destroy = false
@@ -129,9 +131,9 @@ resource "google_service_account_iam_member" "runtime_workload_identity" {
 
 # --- budget alert -----
 
-data "google_project" "this" {
-  depends_on = [google_project_service.apis]
-}
+# The project number for the budget filter. No depends_on on the APIs: with
+# it, every change to that list would show the budget as "changed".
+data "google_project" "this" {}
 
 resource "google_billing_budget" "monthly" {
   billing_account = var.billing_account
