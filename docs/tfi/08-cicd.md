@@ -96,17 +96,3 @@ El repositorio `phishing` tiene una política de limpieza (`modules/artifact-reg
 | `keep-release-tags` | ...y salvo los tags `v*`, que no vencen nunca |
 
 En Artifact Registry, si una versión cumple una regla de borrado y una de conservación, se conserva. La política es opcional en el módulo y viene desactivada (`cleanup_keep_recent = 0`), así los entornos de la cursada (`dev`, `prod`) no cambian. Cada push sube también un índice y un manifiesto de procedencia, que se cuentan como versiones. Por eso se verifica, pasados los 7 días, que la imagen desplegada siga ahí y se pueda descargar.
-
-## Política de limpieza de imágenes
-
-Cada merge a `main` publica una imagen nueva de unos 130 MB. La imagen del CI se construye en otra máquina y solo comparte con las anteriores las capas de la imagen base. El primer merge llevó el repositorio de 175 a 306 MB. Sin límite, en pocos merges se pasarían los 0,5 GB gratis.
-
-El repositorio `phishing` tiene una política de limpieza (`modules/artifact-registry`, activada con `cleanup_keep_recent = 5` en `envs/phishing`):
-
-| Regla | Acción |
-|---|---|
-| `delete-older-than-7d` | borra las versiones de más de 7 días... |
-| `keep-most-recent` | ...salvo las 5 más recientes, para tener siempre algo que desplegar o a qué volver |
-| `keep-release-tags` | ...y salvo los tags `v*`, que no vencen nunca |
-
-En Artifact Registry, si una versión cumple una regla de borrado y una de conservación, se conserva. La política es opcional en el módulo y viene desactivada (`cleanup_keep_recent = 0`), así los entornos de la cursada (`dev`, `prod`) no cambian. Cada push sube también un índice y un manifiesto de procedencia, que se cuentan como versiones. Por eso se verifica, pasados los 7 días, que la imagen desplegada siga ahí y se pueda descargar.
