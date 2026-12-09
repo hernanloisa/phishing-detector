@@ -96,3 +96,21 @@ El repositorio `phishing` tiene una política de limpieza (`modules/artifact-reg
 | `keep-release-tags` | ...y salvo los tags `v*`, que no vencen nunca |
 
 En Artifact Registry, si una versión cumple una regla de borrado y una de conservación, se conserva. La política es opcional en el módulo y viene desactivada (`cleanup_keep_recent = 0`), así los entornos de la cursada (`dev`, `prod`) no cambian. Cada push sube también un índice y un manifiesto de procedencia, que se cuentan como versiones. Por eso se verifica, pasados los 7 días, que la imagen desplegada siga ahí y se pueda descargar.
+
+## Resultado: primer despliegue desde Actions (9/12/2026)
+
+Circuito completo sin llaves: merge del PR #10 → `test` → `build` → `publish` de `phishing:7c943fded3825af150feb2d726456c09465e57c5` → `deploy` manual desde `main` con el modelo `v20261130_211552`.
+
+| Verificación | Resultado |
+|---|---|
+| `helm history phishing` | revisión 1, `deployed`, instalada por el workflow (no desde la terminal) |
+| Imagen de `phishing-api`, `phishing-consumer` y `phishing-enrich` | `phishing:7c943fd…`, el SHA exacto del merge |
+| Réplicas | API 2/2; consumer, enrich y certstream 1/1 |
+| `/healthz` | `{"status":"ok","model_version":"v20261130_211552"}`, modelo bajado del bucket con Workload Identity |
+
+Sesión de unos 40 minutos con el cluster prendido; apagado con `make phishing-gke-off` (3 recursos destruidos, sin discos de GKE ni de PostgreSQL).
+
+Dos tropiezos, los dos sin consecuencias:
+
+- **Faltaba la variable `GKE_CLUSTER`.** El workflow se frenó en su primer control, con el mensaje `repository variable GKE_CLUSTER is empty`, antes de autenticarse o tocar el cluster. Es el comportamiento buscado: fallar temprano y con un mensaje claro.
+- **`kubectl` dependía de Docker Desktop.** En WSL, `/usr/local/bin/kubectl` era un enlace a `/mnt/wsl/docker-desktop/...`, que solo existe con Docker Desktop abierto. Después de reiniciar, `make phishing-gke-secrets` falló hasta abrirlo. El cluster ya estaba creado, porque `gcloud` y Terraform no usan `kubectl`.

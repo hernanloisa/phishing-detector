@@ -70,7 +70,7 @@ Lo marcado como *adaptar* ya existe en el template de la cátedra y se ajusta al
 - [x] Publish con OIDC: `phishing:<sha>` en Artifact Registry (verificado con el merge de la etapa 8: `5603acf`)
 - [x] Política de limpieza del repositorio de imágenes (5 más recientes y tags `v*`; el resto, a los 7 días)
 - [x] `deploy.yml` manual, solo desde `main`, sin Terraform ni secretos en GitHub
-- [ ] Primer despliegue desde Actions en GKE (⚠️ cobra: con el cluster prendido)
+- [x] Primer despliegue desde Actions en GKE (9/12: `phishing:7c943fd`, modelo `v20261130_211552`)
 - [x] Documentar en `08-cicd.md`
 - [x] Sacar las cargas de otras aulas (`pow/`, `contracts/`)
 
