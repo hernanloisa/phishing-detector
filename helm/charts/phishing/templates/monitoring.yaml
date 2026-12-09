@@ -1,0 +1,125 @@
+{{- /*
+TFI stage 9: Prometheus Operator objects (PodMonitors + PrometheusRule).
+Rendered only when monitoring.enabled AND the cluster already has the CRDs
+(kube-prometheus-stack installed). Without the stack the chart installs
+exactly as before. Alertmanager is off in the classroom stack: the alerts
+fire in Prometheus and Grafana, notifications are out of scope (docs/tfi/09).
+*/ -}}
+{{- if and .Values.monitoring.enabled (.Capabilities.APIVersions.Has "monitoring.coreos.com/v1/PodMonitor") }}
+{{- $fullname := include "phishing.fullname" . }}
+{{- range $component, $port := dict "api" "http" "consumer" "metrics" "enrich" "metrics" }}
+{{- $cfg := index $.Values $component }}
+{{- if or (not (hasKey $cfg "enabled")) $cfg.enabled }}
+---
+# Scrapes the pods directly by their named port: no Service needed for the workers.
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: {{ $fullname }}-{{ $component }}
+  labels:
+    app.kubernetes.io/name: phishing-{{ $component }}
+spec:
+  selector:
+    matchLabels:
+      app: {{ $fullname }}-{{ $component }}
+  podMetricsEndpoints:
+    - port: {{ $port }}
+      path: /metrics
+      interval: {{ $.Values.monitoring.interval }}
+{{- end }}
+{{- end }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ $fullname }}-alerts
+  labels:
+    app.kubernetes.io/name: phishing-alerts
+spec:
+  groups:
+    - name: phishing.stream
+      rules:
+        - alert: PhishingStreamStalled
+          expr: time() - max(stream_last_message_timestamp_seconds) > {{ .Values.monitoring.streamStaleSeconds }}
+          for: 2m
+          labels:
+            severity: warning
+          annotations:
+            summary: No Certificate Transparency messages are arriving.
+            description: The consumer is up but the stream is silent. Check the certstream pod and its upstream logs.
+        - alert: PhishingConsumerDown
+          expr: absent(stream_last_message_timestamp_seconds)
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: The CT consumer is not being scraped.
+            description: No consumer metrics at all, so no new domains are being checked.
+        - alert: PhishingConsumerDropping
+          expr: sum(rate(stream_domains_dropped_total[5m])) > 0
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: The consumer is losing domains.
+            description: See the reason label (queue_full, rejected, api_unavailable). queue_full means the API does not keep up.
+        - alert: PhishingApiErrorsFromStream
+          expr: |
+            sum(rate(stream_api_requests_total{status=~"5..|connection_error"}[5m]))
+              / sum(rate(stream_api_requests_total[5m])) > 0.05
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: More than 5% of the consumer calls to the API fail.
+            description: Measured from the client side, the only place that sees the API 5xx and connection errors.
+    - name: phishing.api
+      rules:
+        - alert: PhishingApiSlow
+          expr: |
+            histogram_quantile(0.95, sum by (le) (rate(phishing_check_request_seconds_bucket[5m])))
+              > {{ .Values.monitoring.apiLatencyP95Seconds }}
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: The p95 latency of POST /v1/check is too high.
+            description: Whole-batch latency; compare with the batch size histogram before blaming the model.
+        - alert: PhishingScoringErrors
+          expr: sum(rate(phishing_checks_total{result="error"}[5m])) > 0
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: The model fails to score some domains.
+        - alert: PhishingDbWritesFailing
+          expr: sum(rate(phishing_db_writes_total{result="error"}[5m])) > 0
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: Predictions are not being stored in PostgreSQL.
+            description: The API keeps answering (the database never blocks it) but the anticipation data is being lost.
+        - alert: PhishingApiAtMaxReplicas
+          expr: |
+            kube_horizontalpodautoscaler_status_current_replicas{horizontalpodautoscaler="{{ $fullname }}-api"}
+              >= kube_horizontalpodautoscaler_spec_max_replicas{horizontalpodautoscaler="{{ $fullname }}-api"}
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: The API HPA is at its maximum replicas.
+            description: Out of capacity. Raise api.autoscaling.maxReplicas or the node pool size.
+    - name: phishing.model
+      rules:
+        - alert: PhishingFlaggedShareHigh
+          expr: |
+            sum(rate(phishing_checks_total{result="phishing"}[1h]))
+              / sum(rate(phishing_checks_total{result!="error"}[1h])) > {{ .Values.monitoring.flaggedShareAlert }}
+          for: 30m
+          labels:
+            severity: info
+          annotations:
+            summary: The share of domains flagged as phishing is unusually high.
+            description: Possible drift of the input distribution (see docs/tfi/05). A signal for retraining, not an outage.
+{{- end }}

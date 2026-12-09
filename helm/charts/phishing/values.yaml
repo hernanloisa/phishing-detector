@@ -92,3 +92,12 @@ certstream:
       memory: 128Mi
     limits:
       memory: 512Mi
+
+# Stage 9: PodMonitors + alert rules. Only rendered if the cluster has the
+# Prometheus Operator CRDs (kube-prometheus-stack); otherwise nothing changes.
+monitoring:
+  enabled: true
+  interval: 15s
+  streamStaleSeconds: 120    # PhishingStreamStalled
+  apiLatencyP95Seconds: 1    # PhishingApiSlow
+  flaggedShareAlert: 0.6     # PhishingFlaggedShareHigh (stage 5 measured 0.40 with filters)
