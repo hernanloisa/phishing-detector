@@ -60,7 +60,8 @@ def test_fetch_respects_the_age_cutoff(conn):
                      "VALUES (%s, 'stream', 'certstream', 'v1', %s, %s, 0.5, 0.5, %s)",
                      (checked_at, host, host, flagged))
     conn.execute("INSERT INTO late_labels (hostname, is_phishing, source, observed_at) "
-                 "VALUES ('bad-login.com', true, 'openphish', now())")
+                 "VALUES ('bad-login.com', true, 'openphish', now() - interval '48 hours'), "
+                 "('fresh-login.com', true, 'openphish', now())")   # fresh: left out
     positives, flagged, clean, _ = ct_dataset.fetch(conn, min_age_hours=24)
     assert positives == ["bad-login.com"]
     assert flagged == ["old-flagged.com"]

@@ -16,6 +16,8 @@ So negatives are drawn from both groups in the stream's measured mix
 Conservative rules, so phishing does not enter as a negative:
   - a stream hostname whose registrable domain appears in any feed is excluded;
   - only hostnames seen more than --min-age-hours ago (feeds publish late);
+  - feed labels observed after that cutoff are left out: they are the
+    challenger's fresh test set and must not be trained on;
   - hostnames already in the base dataset keep their base label.
 The additions are balanced (one CT negative per feed positive, at most
 --max-per-class each) so the base dataset still weighs.
@@ -45,7 +47,8 @@ from training.train import PROCESSED_DIR, latest_dataset
 def fetch(conn: psycopg.Connection, min_age_hours: int) -> tuple[list[str], list[str], list[str], datetime]:
     """Feed positives, stream hostnames the model flagged / did not flag (older than the cutoff), and the cutoff."""
     cutoff = conn.execute("SELECT now() - make_interval(hours => %s)", (min_age_hours,)).fetchone()[0]
-    positives = [row[0] for row in conn.execute("SELECT DISTINCT hostname FROM late_labels WHERE is_phishing")]
+    positives = [row[0] for row in conn.execute(
+        "SELECT DISTINCT hostname FROM late_labels WHERE is_phishing AND observed_at < %s", (cutoff,))]
     stream = conn.execute(
         "SELECT hostname, bool_or(is_phishing) FROM predictions "
         "WHERE source = 'stream' AND checked_at < %s GROUP BY hostname", (cutoff,)).fetchall()
