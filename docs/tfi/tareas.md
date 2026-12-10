@@ -88,6 +88,7 @@ Lo marcado como *adaptar* ya existe en el template de la cátedra y se ajusta al
 - [ ] Flujo: dominios por segundo, latencia, costo y anticipación respecto de los feeds
 
 ## Etapa 12 — Documentación e informe (C 5)
+- [ ] Capturas para el informe: dashboard «Phishing detector (TFI)» y `/alerts` en `firing` (antes y después de optimizar el consumer)
 - [ ] Diagrama de arquitectura, decisiones, despliegue reproducible, endpoints
 - [ ] Resultados con análisis y reflexión crítica
 - [ ] Informe en PDF y entrega (hasta el 20/12/2026)
