@@ -23,6 +23,10 @@ prometheus:
     # whatever its labels. That is why servicemonitors.yaml needs no
     # `release:` label.
     serviceMonitorSelectorNilUsesHelmValues: false
+    # TFI stage 9: the same for PodMonitors (workers without a Service) and
+    # PrometheusRules (alerts shipped with the phishing chart).
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
 
 grafana:
   # Empty here on purpose: pass it with --set grafana.adminPassword=... at
@@ -36,7 +40,8 @@ grafana:
       memory: 128Mi
     limits:
       cpu: 200m
-      memory: 256Mi
+      # TFI stage 9: 256Mi was OOMKilled once the phishing dashboard was loaded.
+      memory: 512Mi
   sidecar:
     # Loads observability/dashboards/*.json from ConfigMaps labeled
     # grafana_dashboard=1, in any namespace.

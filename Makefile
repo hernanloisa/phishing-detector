@@ -270,3 +270,27 @@ phishing-gke-off: ## TFI stage 7: STOPS THE COST. Uninstall, delete the PVC (its
 	cd $(PHISHING_TFDIR) && terraform apply -var-file=phishing.tfvars -var enable_gke=false
 	gcloud container clusters list
 	gcloud compute disks list
+
+# --- TFI stage 9: observability (kube-prometheus-stack) ------------------------
+# Installs in the CURRENT kubectl context: k3d is free; on GKE it uses the nodes you already pay for.
+KPS_VERSION := 91.9.0
+OBS_NS      := observability
+.PHONY: phishing-obs-up phishing-obs-dashboards phishing-obs-ui phishing-obs-down
+
+phishing-obs-up: ## TFI stage 9: Prometheus + Grafana in the current cluster, then the dashboards
+	@echo "kubectl context: $$(kubectl config current-context)"
+	helm repo add prometheus-community https://prometheus-community.github.io/helm-charts >/dev/null 2>&1 || true
+	helm repo update prometheus-community
+	helm upgrade --install kube-prom prometheus-community/kube-prometheus-stack --version $(KPS_VERSION) -n $(OBS_NS) --create-namespace -f observability/kube-prometheus-stack-values.yaml --wait --timeout 10m
+	$(MAKE) phishing-obs-dashboards
+
+phishing-obs-dashboards: ## TFI stage 9: (re)load observability/dashboards/*.json into Grafana
+	@for f in observability/dashboards/*.json; do kubectl create configmap "dash-$$(basename "$$f" .json)" -n $(OBS_NS) --from-file="$$f" --dry-run=client -o yaml | kubectl label --local -f - grafana_dashboard=1 -o yaml | kubectl apply -f -; done
+
+phishing-obs-ui: ## TFI stage 9: Grafana on :3000 and Prometheus on :9090 (Ctrl+C stops both)
+	@echo "Grafana user admin, password: $$(kubectl -n $(OBS_NS) get secret kube-prom-grafana -o jsonpath='{.data.admin-password}' | base64 -d)"
+	kubectl -n $(OBS_NS) port-forward svc/kube-prom-grafana 3000:80 & kubectl -n $(OBS_NS) port-forward svc/kube-prom-kube-prometheus-prometheus 9090:9090 & wait
+
+phishing-obs-down: ## TFI stage 9: uninstall the stack (Helm leaves the CRDs, which is harmless)
+	-helm uninstall kube-prom -n $(OBS_NS) --wait
+	-kubectl delete namespace $(OBS_NS)
