@@ -294,7 +294,24 @@
         "defaults": {},
         "overrides": []
       },
-      "options": {}
+      "options": {
+        "calculate": false,
+        "cellGap": 1,
+        "color": {
+          "mode": "scheme",
+          "scheme": "Oranges"
+        },
+        "yAxis": {
+          "axisLabel": "score bucket (le)"
+        },
+        "tooltip": {
+          "mode": "single",
+          "yHistogram": true
+        },
+        "legend": {
+          "show": true
+        }
+      }
     },
     {
       "type": "timeseries",
@@ -506,7 +523,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (reason) (rate(stream_domains_dropped_total[5m]))",
+          "expr": "sum by (reason) (rate(stream_domains_dropped_total[5m])) or vector(0)",
           "legendFormat": "{{reason}}",
           "datasource": {
             "type": "prometheus",
