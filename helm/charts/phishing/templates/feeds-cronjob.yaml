@@ -1,0 +1,46 @@
+{{- if .Values.feeds.enabled }}
+# TFI stage 10: late labels from the public phishing feeds, every few hours.
+# Same image, same database, no new credentials. The first load (--baseline)
+# is done by hand (make phishing-feeds FEEDS_ARGS=--baseline); every scheduled
+# run is incremental and exits 1 if a feed is skipped or a flood is aborted.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "phishing.fullname" . }}-feeds
+  labels:
+    app.kubernetes.io/name: phishing-feeds
+spec:
+  schedule: {{ .Values.feeds.schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 1800
+      template:
+        metadata:
+          labels:
+            app: {{ include "phishing.fullname" . }}-feeds
+            app.kubernetes.io/name: phishing-feeds
+        spec:
+          restartPolicy: Never
+          serviceAccountName: {{ .Values.serviceAccount.name }}
+          containers:
+            - name: feeds
+              image: {{ include "phishing.image" . }}
+              imagePullPolicy: {{ .Values.image.pullPolicy }}
+              command: ["python", "-m", "labels.feeds", "--tranco-top", {{ .Values.feeds.trancoTop | quote }}]
+              env:
+                {{- include "phishing.databaseEnv" . | nindent 16 }}
+                - name: FEEDS_CACHE_DIR
+                  value: /cache
+              resources:
+                {{- toYaml .Values.feeds.resources | nindent 16 }}
+              volumeMounts:
+                - name: cache
+                  mountPath: /cache
+          volumes:
+            - name: cache
+              emptyDir: {}
+{{- end }}

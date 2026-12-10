@@ -31,6 +31,7 @@ COPY training/ training/
 COPY service/ service/
 COPY db/ db/
 COPY stream/ stream/
+COPY labels/ labels/
 
 # Non-root user: an exploited process gets uid 1000, not root.
 RUN useradd --create-home --uid 1000 appuser
