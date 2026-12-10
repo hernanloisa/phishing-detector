@@ -151,7 +151,7 @@ def main() -> None:
                 storage.activate_version(conn, version)
             storage.finish_training_run(conn, run_id, "promoted" if promote else "rejected", version,
                                         "; ".join(reasons) or "every promotion rule passed")
-        except Exception as error:
+        except BaseException as error:   # also Ctrl+C: the run is closed as failed, never left open
             storage.finish_training_run(conn, run_id, "failed", None, repr(error)[:500])
             raise
 
