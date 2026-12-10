@@ -78,7 +78,14 @@ def _hostname_from(raw: str) -> str:
     return host
 
 
+_IPV4_CHARS = frozenset("0123456789.")
+
+
 def _is_ip(host: str) -> bool:
+    # Fast path: an IPv4 address has only digits and dots and an IPv6 one always has ':'.
+    # Ordinary hostnames have letters: skip the parse (and the exception it raises).
+    if ":" not in host and not _IPV4_CHARS.issuperset(host):
+        return False
     try:
         ipaddress.ip_address(host)
         return True
