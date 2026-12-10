@@ -1,0 +1,15 @@
+{"label":"replicas=1","concurrency":1,"batch":10,"requests":445,"requests_per_s":7.4,"domains_per_s":74,"p50_ms":104.9,"p95_ms":306.9,"p99_ms":494.3,"failed":0}
+{"label":"replicas=1","concurrency":2,"batch":10,"requests":398,"requests_per_s":6.6,"domains_per_s":66,"p50_ms":257,"p95_ms":604.9,"p99_ms":804.9,"failed":0}
+{"label":"replicas=1","concurrency":5,"batch":10,"requests":386,"requests_per_s":6.4,"domains_per_s":64,"p50_ms":729.1,"p95_ms":1476.8,"p99_ms":1929.2,"failed":0}
+{"label":"replicas=1","concurrency":10,"batch":10,"requests":435,"requests_per_s":7.3,"domains_per_s":73,"p50_ms":1304.1,"p95_ms":2364.2,"p99_ms":2728.9,"failed":0}
+{"label":"replicas=3","concurrency":5,"batch":1,"requests":2228,"requests_per_s":37.1,"domains_per_s":37,"p50_ms":124.8,"p95_ms":266.3,"p99_ms":377.5,"failed":0}
+{"label":"replicas=3","concurrency":1,"batch":10,"requests":631,"requests_per_s":10.5,"domains_per_s":105,"p50_ms":81,"p95_ms":175.2,"p99_ms":265.6,"failed":0}
+{"label":"replicas=3","concurrency":2,"batch":10,"requests":663,"requests_per_s":11.1,"domains_per_s":111,"p50_ms":162.3,"p95_ms":317.7,"p99_ms":452.1,"failed":0}
+{"label":"replicas=3","concurrency":5,"batch":10,"requests":1047,"requests_per_s":17.4,"domains_per_s":175,"p50_ms":256.1,"p95_ms":553.5,"p99_ms":724.7,"failed":0}
+{"label":"replicas=3","concurrency":10,"batch":10,"requests":1571,"requests_per_s":26.2,"domains_per_s":262,"p50_ms":338.2,"p95_ms":756.5,"p99_ms":974.5,"failed":0}
+{"label":"replicas=3","concurrency":5,"batch":100,"requests":1166,"requests_per_s":19.4,"domains_per_s":1943,"p50_ms":205.2,"p95_ms":523,"p99_ms":941.9,"failed":0}
+{"label":"replicas=3","concurrency":5,"batch":500,"requests":517,"requests_per_s":8.6,"domains_per_s":4308,"p50_ms":498.4,"p95_ms":1045.6,"p99_ms":1264.3,"failed":0}
+{"label":"replicas=5","concurrency":1,"batch":10,"requests":559,"requests_per_s":9.3,"domains_per_s":93,"p50_ms":86.9,"p95_ms":229.8,"p99_ms":331.5,"failed":0}
+{"label":"replicas=5","concurrency":2,"batch":10,"requests":1055,"requests_per_s":17.6,"domains_per_s":176,"p50_ms":90.7,"p95_ms":237.1,"p99_ms":392.3,"failed":0}
+{"label":"replicas=5","concurrency":5,"batch":10,"requests":1515,"requests_per_s":25.3,"domains_per_s":253,"p50_ms":160.6,"p95_ms":462.8,"p99_ms":658.8,"failed":0}
+{"label":"replicas=5","concurrency":10,"batch":10,"requests":1819,"requests_per_s":30.3,"domains_per_s":303,"p50_ms":285.3,"p95_ms":719.9,"p99_ms":1035.1,"failed":0}

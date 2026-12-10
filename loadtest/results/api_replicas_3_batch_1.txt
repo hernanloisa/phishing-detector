@@ -1,0 +1,3 @@
+
+=== RESULTS replicas=3 ===
+{"label":"replicas=3","concurrency":5,"batch":1,"requests":2228,"requests_per_s":37.1,"domains_per_s":37,"p50_ms":124.8,"p95_ms":266.3,"p99_ms":377.5,"failed":0}
