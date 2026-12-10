@@ -294,3 +294,10 @@ phishing-obs-ui: ## TFI stage 9: Grafana on :3000 and Prometheus on :9090 (Ctrl+
 phishing-obs-down: ## TFI stage 9: uninstall the stack (Helm leaves the CRDs, which is harmless)
 	-helm uninstall kube-prom -n $(OBS_NS) --wait
 	-kubectl delete namespace $(OBS_NS)
+
+# --- TFI stage 10: retraining ------------------------------------------------
+.PHONY: phishing-feeds
+
+phishing-feeds: ## TFI stage 10: late labels from the phishing feeds into DATABASE_URL (FEEDS_ARGS=--baseline the first time)
+	@test -n "$(DATABASE_URL)" || { echo "export DATABASE_URL first"; exit 1; }
+	cd phishing && FEEDS_CACHE_DIR=../data/raw/feeds $(PHISHING_PY) python -m labels.feeds $(FEEDS_ARGS)
