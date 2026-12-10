@@ -40,7 +40,8 @@ grafana:
       memory: 128Mi
     limits:
       cpu: 200m
-      memory: 256Mi
+      # TFI stage 9: 256Mi was OOMKilled once the phishing dashboard was loaded.
+      memory: 512Mi
   sidecar:
     # Loads observability/dashboards/*.json from ConfigMaps labeled
     # grafana_dashboard=1, in any namespace.
