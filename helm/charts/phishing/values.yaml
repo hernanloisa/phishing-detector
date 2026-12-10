@@ -100,4 +100,5 @@ monitoring:
   interval: 15s
   streamStaleSeconds: 120    # PhishingStreamStalled
   apiLatencyP95Seconds: 1    # PhishingApiSlow
+  consumerCpuCores: 0.9      # PhishingConsumerCpuSaturated (one Python process, one core)
   flaggedShareAlert: 0.6     # PhishingFlaggedShareHigh (stage 5 measured 0.40 with filters)

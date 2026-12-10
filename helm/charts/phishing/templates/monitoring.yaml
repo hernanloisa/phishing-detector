@@ -73,6 +73,16 @@ spec:
           annotations:
             summary: More than 5% of the consumer calls to the API fail.
             description: Measured from the client side, the only place that sees the API 5xx and connection errors.
+        - alert: PhishingConsumerCpuSaturated
+          expr: |
+            max(rate(container_cpu_usage_seconds_total{container="consumer", pod=~"{{ $fullname }}-consumer-.*"}[5m]))
+              > {{ .Values.monitoring.consumerCpuCores }}
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: The CT consumer is using a whole CPU core.
+            description: One Python process (one core, GIL). Its event loop falls behind, API calls time out (ReadError) and the WebSocket misses keepalives. More replicas do not help (same stream); profile and optimize the parsing.
     - name: phishing.api
       rules:
         - alert: PhishingApiSlow
