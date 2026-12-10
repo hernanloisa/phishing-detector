@@ -85,3 +85,19 @@ ALTER TABLE predictions ADD COLUMN IF NOT EXISTS has_mx boolean;       -- regist
 ALTER TABLE predictions ADD COLUMN IF NOT EXISTS enriched_at timestamptz;
 CREATE INDEX IF NOT EXISTS predictions_to_enrich ON predictions (checked_at)
     WHERE source = 'stream' AND is_phishing AND enriched_at IS NULL;
+
+-- Stage 10: the first load of a feed is a baseline: those domains were published before we
+-- started watching, so the anticipation view ignores them (it would report leads we never had).
+ALTER TABLE late_labels ADD COLUMN IF NOT EXISTS baseline boolean NOT NULL DEFAULT false;
+CREATE OR REPLACE VIEW anticipation AS
+SELECT l.hostname,
+       l.source,
+       l.observed_at,
+       f.first_flagged_at,
+       l.observed_at - f.first_flagged_at AS lead_time
+FROM late_labels AS l
+JOIN (SELECT hostname, min(checked_at) AS first_flagged_at
+      FROM predictions
+      WHERE is_phishing
+      GROUP BY hostname) AS f USING (hostname)
+WHERE l.is_phishing AND NOT l.baseline;

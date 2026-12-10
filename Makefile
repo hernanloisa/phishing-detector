@@ -294,3 +294,22 @@ phishing-obs-ui: ## TFI stage 9: Grafana on :3000 and Prometheus on :9090 (Ctrl+
 phishing-obs-down: ## TFI stage 9: uninstall the stack (Helm leaves the CRDs, which is harmless)
 	-helm uninstall kube-prom -n $(OBS_NS) --wait
 	-kubectl delete namespace $(OBS_NS)
+
+# --- TFI stage 10: retraining ------------------------------------------------
+.PHONY: phishing-feeds phishing-challenge phishing-model-activate
+
+phishing-feeds: ## TFI stage 10: late labels from the phishing feeds into DATABASE_URL (FEEDS_ARGS=--baseline the first time)
+	@test -n "$(DATABASE_URL)" || { echo "export DATABASE_URL first"; exit 1; }
+	cd phishing && FEEDS_CACHE_DIR=../data/raw/feeds $(PHISHING_PY) python -m labels.feeds $(FEEDS_ARGS)
+
+phishing-challenge: ## TFI stage 10: train a challenger on the latest ct_ds*.csv and promote it only if it wins (needs DATABASE_URL)
+	@test -n "$(DATABASE_URL)" || { echo "export DATABASE_URL first"; exit 1; }
+	cd phishing && $(PHISHING_PY) python -m training.challenge
+
+phishing-model-activate: ## TFI stage 10: activate VERSION and redeploy with it; an older VERSION is the rollback (k3d: registry/ is mounted)
+	@test -n "$(VERSION)" || { echo "usage: make phishing-model-activate VERSION=v..."; exit 1; }
+	@test -f registry/$(VERSION)/model.joblib || { echo "registry/$(VERSION) does not exist"; exit 1; }
+	@test -n "$(DATABASE_URL)" || { echo "export DATABASE_URL first"; exit 1; }
+	cd phishing && $(PHISHING_PY) python -m db.storage activate $(VERSION)
+	helm upgrade phishing helm/charts/phishing --reuse-values --set model.version=$(VERSION) --wait --timeout 5m
+	@echo "active: $(VERSION). Rollback: make phishing-model-activate VERSION=<previous version>"

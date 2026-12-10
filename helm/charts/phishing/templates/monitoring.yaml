@@ -120,6 +120,16 @@ spec:
           annotations:
             summary: The API HPA is at its maximum replicas.
             description: Out of capacity. Raise api.autoscaling.maxReplicas or the node pool size.
+    - name: phishing.labels
+      rules:
+        - alert: PhishingFeedsStale
+          expr: time() - max(kube_cronjob_status_last_successful_time{cronjob="{{ $fullname }}-feeds"}) > 13 * 3600
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: No successful feed ingestion in 13 hours (two runs).
+            description: Late labels stop arriving, so anticipation and the challenger's fresh test set go stale. See the logs of the last phishing-feeds Job (download_failed, too_few_entries, flood_aborted).
     - name: phishing.model
       rules:
         - alert: PhishingFlaggedShareHigh

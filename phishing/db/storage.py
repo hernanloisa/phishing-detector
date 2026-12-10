@@ -119,20 +119,29 @@ def save_predictions(conn: psycopg.Connection, results: list[dict], *, source: s
 # ---- late labels and anticipation -------------------------------------------
 
 def add_late_labels(conn: psycopg.Connection, labels: Iterable[tuple[str, bool, datetime]],
-                    source: str) -> int:
+                    source: str, baseline: bool = False) -> int:
     """labels: (hostname, is_phishing, observed_at). Repeated ones are ignored.
+
+    baseline=True marks a first load (stage 10): the anticipation view skips it.
 
     Returns how many were new.
     """
-    added = 0
-    with conn.transaction():
-        for hostname, is_phishing, observed_at in labels:
-            cur = conn.execute(
-                "INSERT INTO late_labels (hostname, is_phishing, source, observed_at) "
-                "VALUES (%s, %s, %s, %s) ON CONFLICT (hostname, source) DO NOTHING",
-                (hostname, is_phishing, source, observed_at),
-            )
-            added += cur.rowcount
+    rows = [(hostname, is_phishing, source, observed_at, baseline)
+            for hostname, is_phishing, observed_at in labels]
+    if not rows:
+        return 0
+    count = "SELECT count(*) FROM late_labels WHERE source = %s"
+    with conn.transaction(), conn.cursor() as cur:
+        before = cur.execute(count, (source,)).fetchone()[0]
+        # executemany (pipelined): a feed can bring hundreds of thousands of rows
+        cur.executemany(
+            "INSERT INTO late_labels (hostname, is_phishing, source, observed_at, baseline) "
+            "VALUES (%s, %s, %s, %s, %s) ON CONFLICT (hostname, source) DO NOTHING",
+            rows,
+        )
+        # cur.rowcount after executemany is not reliable across psycopg/libpq builds
+        # (it said 0 for 272 real inserts in the cluster): count instead.
+        added = cur.execute(count, (source,)).fetchone()[0] - before
 
     return added
 

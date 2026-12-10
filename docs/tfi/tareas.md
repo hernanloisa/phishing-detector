@@ -79,10 +79,11 @@ Lo marcado como *adaptar* ya existe en el template de la cátedra y se ajusta al
 - [x] HPA en la API (de 2 a 8 en GKE, de 1 a 3 en k3d); consumer y enrich en 1 réplica a propósito (ver `09-observabilidad.md`)
 
 ## Etapa 10 — Reentrenamiento continuo (P)
-- [ ] Datos nuevos de feeds de phishing y rankings de dominios
-- [ ] Champion/challenger, etiquetas tardías, rollback, protección contra datos falsos
+- [x] Datos nuevos de feeds de phishing y rankings de dominios (OpenPhish, Phishing.Database, Tranco; CronJob cada 6 h)
+- [x] Champion/challenger, etiquetas tardías, rollback, protección contra datos falsos (un challenger rechazado, uno promovido: `v20261210_182856`)
 
 ## Etapa 11 — Pruebas y análisis (C 4, P) — *adaptar* `loadtest/`
+- [ ] Antes de desplegar en GKE: subir `registry/v20261210_182856/` al bucket del registro
 - [ ] Perfilar y optimizar el consumer: un núcleo saturado (hallazgo de la etapa 9)
 - [ ] API: 1, 3 y 5 réplicas con 1, 2, 5 y 10 peticiones concurrentes
 - [ ] Flujo: dominios por segundo, latencia, costo y anticipación respecto de los feeds

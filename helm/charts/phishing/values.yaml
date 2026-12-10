@@ -102,3 +102,15 @@ monitoring:
   apiLatencyP95Seconds: 1    # PhishingApiSlow
   consumerCpuCores: 0.9      # PhishingConsumerCpuSaturated (one Python process, one core)
   flaggedShareAlert: 0.6     # PhishingFlaggedShareHigh (stage 5 measured 0.40 with filters)
+
+# Stage 10: late labels from the phishing feeds (labels/feeds.py).
+feeds:
+  enabled: true
+  schedule: "17 */6 * * *"   # every 6 hours, off the round hour
+  trancoTop: 10000           # registrable domains never accepted as phishing
+  resources:
+    requests:
+      cpu: 100m
+      memory: 512Mi          # ~400k hostnames in memory while comparing
+    limits:
+      memory: 1Gi
