@@ -11,6 +11,9 @@ knownDomains:
   hostPath: /mnt/phishing/known
 
 api:
+  # Stage 10: 5% (not 1%) of the non-flagged stream is stored, to collect
+  # CT negatives for retraining faster. Flagged domains are always stored.
+  streamSampleRate: 0.05
   resources:
     requests:
       cpu: 100m
