@@ -60,3 +60,22 @@ def test_take_batch_by_size_and_by_time():
     full, partial = asyncio.run(scenario())
     assert full == ["d0.com", "d1.com", "d2.com"]
     assert partial == ["d3.com", "d4.com"]
+
+
+# --- stage 11: the consumer's CPU optimizations -------------------------------
+
+def test_is_ip_fast_path_keeps_the_same_answers():
+    from core.urls import _is_ip
+    for host, expected in [("1.2.3.4", True), ("::1", True), ("2001:db8::1", True),
+                           ("example.com", False), ("1.2.3.4.nip.io", False),
+                           ("999.1.1.1", False), ("xn--bcher-kva.example", False)]:
+        assert _is_ip(host) is expected, host
+
+
+def test_lookup_is_cached_and_matches_normalize():
+    from stream.pipeline import lookup
+    lookup.cache_clear()
+    assert lookup("login.secure-bank.example.com") == ("login.secure-bank.example.com", "example.com")
+    assert lookup("login.secure-bank.example.com") == ("login.secure-bank.example.com", "example.com")
+    assert lookup.cache_info().hits == 1
+    assert lookup("not a hostname") is None

@@ -1,0 +1,47 @@
+# TFI stage 11: k6 against the phishing API from INSIDE the cluster, so the
+# Service spreads the requests over every replica (a port-forward pins one pod).
+# Applied by loadtest/run-api-matrix.sh, which replaces __LABEL__.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: k6-phishing
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 3600
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: k6
+          image: grafana/k6:2.3.0
+          args: ["run", "--quiet", "/scripts/phishing-api.js"]
+          env:
+            - name: LABEL
+              value: "__LABEL__"
+            - name: BATCH
+              value: "__BATCH__"
+            - name: LEVELS
+              value: "__LEVELS__"
+            - name: API_URL
+              value: http://phishing-api:8080
+            - name: API_KEY            # the stream's own key: the stream is paused during the test
+              valueFrom:
+                secretKeyRef:
+                  name: phishing-api-keys
+                  key: stream-key
+          resources:
+            requests:
+              cpu: 500m
+              memory: 256Mi
+          volumeMounts:
+            - name: script
+              mountPath: /scripts
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: script
+          configMap:
+            name: k6-phishing
+        - name: data
+          configMap:
+            name: k6-domains

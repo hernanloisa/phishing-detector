@@ -12,6 +12,7 @@ checks each registrable domain once: dyingbirds.com alone sent 5,070 hash-like s
 from __future__ import annotations
 
 import asyncio
+from functools import lru_cache
 import time
 from pathlib import Path
 
@@ -66,6 +67,24 @@ def load_known(path: Path | None) -> frozenset[str]:
     return frozenset(line.strip() for line in path.read_text().splitlines() if line.strip())
 
 
+LOOKUP_CACHE_SIZE = 200_000
+
+
+@lru_cache(maxsize=LOOKUP_CACHE_SIZE)
+def lookup(name: str) -> tuple[str, str] | None:
+    """(hostname, registrable domain) of a cleaned name, or None if it is not a public hostname.
+
+    Cached and bounded (~50 MB): the CT stream repeats names a lot (the same certificate in several logs, renewals),
+    and normalizing every name was most of the consumer's CPU (stage 11 profile).
+    """
+    try:
+        normalized = normalize(name)
+        check_hostname(normalized)  # the same validation the API applies
+    except ValueError:
+        return None
+    return normalized.hostname, normalized.registrable_domain
+
+
 def accept(names: list[str], recent: RecentSet, queue: asyncio.Queue,
            known: frozenset[str] = frozenset()) -> dict:
     """Cleans one stream message and queues the hostnames worth checking.
@@ -79,23 +98,19 @@ def accept(names: list[str], recent: RecentSet, queue: asyncio.Queue,
     for raw in names:
         counts["received"] += 1
         name = clean(raw)
-        try:
-            normalizedUrl = normalize(name) if name else None
-            if normalizedUrl is not None:
-                check_hostname(normalizedUrl)  # the same validation the API applies
-        except ValueError:
-            normalizedUrl = None
-        if normalizedUrl is None:
+        found = lookup(name) if name else None
+        if found is None:
             counts["invalid"] += 1
             continue
-        if normalizedUrl.registrable_domain in known:
+        hostname, registrable = found
+        if registrable in known:
             counts["known"] += 1
             continue
-        if recent.seen(normalizedUrl.registrable_domain):
+        if recent.seen(registrable):
             counts["duplicate"] += 1
             continue
         try:
-            queue.put_nowait(normalizedUrl.hostname)
+            queue.put_nowait(hostname)
             counts["queued"] += 1
         except asyncio.QueueFull:
             counts["queue_full"] += 1

@@ -1,0 +1,13 @@
+{"label":"replicas=1","concurrency":1,"batch":10,"requests":1590,"requests_per_s":26.5,"domains_per_s":265,"p50_ms":30.7,"p95_ms":73.8,"p99_ms":104.9,"failed":0}
+{"label":"replicas=1","concurrency":2,"batch":10,"requests":1530,"requests_per_s":25.5,"domains_per_s":255,"p50_ms":67.1,"p95_ms":146.2,"p99_ms":203.8,"failed":0}
+{"label":"replicas=1","concurrency":5,"batch":10,"requests":1487,"requests_per_s":24.8,"domains_per_s":248,"p50_ms":185,"p95_ms":321.4,"p99_ms":430.8,"failed":0}
+{"label":"replicas=1","concurrency":10,"batch":10,"requests":1420,"requests_per_s":23.7,"domains_per_s":237,"p50_ms":403.5,"p95_ms":608.2,"p99_ms":1008.8,"failed":0}
+{"label":"replicas=3","concurrency":1,"batch":10,"requests":1606,"requests_per_s":26.8,"domains_per_s":268,"p50_ms":32.4,"p95_ms":63.5,"p99_ms":91.6,"failed":0}
+{"label":"replicas=3","concurrency":2,"batch":10,"requests":1726,"requests_per_s":28.8,"domains_per_s":288,"p50_ms":62.4,"p95_ms":118.7,"p99_ms":170.1,"failed":0}
+{"label":"replicas=3","concurrency":5,"batch":10,"requests":5527,"requests_per_s":92.1,"domains_per_s":921,"p50_ms":21.5,"p95_ms":144,"p99_ms":200.6,"failed":0}
+{"label":"replicas=3","concurrency":10,"batch":10,"requests":5482,"requests_per_s":91.4,"domains_per_s":914,"p50_ms":65.9,"p95_ms":259.3,"p99_ms":337.2,"failed":0}
+{"label":"replicas=3","concurrency":5,"batch":500,"requests":1012,"requests_per_s":16.9,"domains_per_s":8433,"p50_ms":175.1,"p95_ms":768.8,"p99_ms":1224.7,"failed":0}
+{"label":"replicas=5","concurrency":1,"batch":10,"requests":3263,"requests_per_s":54.4,"domains_per_s":544,"p50_ms":16.8,"p95_ms":22.4,"p99_ms":39,"failed":0}
+{"label":"replicas=5","concurrency":2,"batch":10,"requests":4737,"requests_per_s":79,"domains_per_s":790,"p50_ms":18.3,"p95_ms":50.2,"p99_ms":78,"failed":0}
+{"label":"replicas=5","concurrency":5,"batch":10,"requests":5495,"requests_per_s":91.6,"domains_per_s":916,"p50_ms":20.4,"p95_ms":194.1,"p99_ms":306,"failed":0}
+{"label":"replicas=5","concurrency":10,"batch":10,"requests":5656,"requests_per_s":94.3,"domains_per_s":943,"p50_ms":101.5,"p95_ms":202.5,"p99_ms":266.1,"failed":0}
