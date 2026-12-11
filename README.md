@@ -26,19 +26,46 @@ El detalle de cada número está en los documentos de `docs/tfi/` (abajo).
 
 ## Arquitectura
 
-    Certificate Transparency ─► certstream ─► consumer ──(lotes de 500)──► API  POST /v1/check ◄── clientes
-                                              filtros, dedup,              │   modelo del registro
-                                              caché                        ▼   de versiones
-                                                                      PostgreSQL
-                                                              predicciones · versiones · etiquetas
-                                                                ▲                         ▲
-                              feeds (CronJob cada 6 h) ─────────┘                         └──── enrich (DNS)
-                              OpenPhish, Phishing.Database, Tranco
+```mermaid
+flowchart LR
+    subgraph ext["Fuentes externas"]
+        CT[("Certificate Transparency")]
+        FEEDS[["OpenPhish · Phishing.Database · Tranco"]]
+    end
+    CLI(["Clientes: correo, bots, extensiones"])
 
-    Reentrenamiento  ct_dataset ─► challenge (champion/challenger) ─► registro ─► activar o volver atrás
-    Observabilidad   Prometheus (PodMonitors, 11 alertas) + Grafana · HPA en la API
-    Infraestructura  Terraform: VPC, GKE, Artifact Registry, bucket del registro, identidad sin llaves, presupuesto
-    CI/CD            GitHub Actions con OIDC: test → build y prueba de humo → publish → deploy manual
+    subgraph k8s["Cluster Kubernetes · k3d o GKE"]
+        CS["certstream"]
+        CON["consumer<br/>filtros · dedup · caché"]
+        API["API FastAPI<br/>POST /v1/check · HPA"]
+        PG[("PostgreSQL<br/>predicciones · versiones · etiquetas")]
+        ENR["enrich DNS"]
+        FJ["feeds<br/>CronJob cada 6 h"]
+        OBS["Prometheus + Grafana<br/>11 alertas"]
+    end
+
+    subgraph ml["Ciclo del modelo"]
+        DS["ct_dataset"]
+        CH["challenge<br/>champion / challenger"]
+        REG[("registro de versiones<br/>bucket GCS")]
+    end
+
+    subgraph cicd["CI/CD · GitHub Actions con OIDC"]
+        CI["ci: test · build · publish"]
+        AR[("Artifact Registry")]
+        DEP["deploy manual"]
+    end
+
+    CT --> CS --> CON -- "lotes de 500" --> API
+    CLI --> API
+    API --> PG
+    ENR --> PG
+    FEEDS --> FJ --> PG
+    PG --> DS --> CH --> REG
+    REG -- "modelo" --> API
+    CI --> AR --> DEP --> API
+    OBS -. "métricas" .-> API
+```
 
 Todo corre con la misma imagen y el mismo chart de Helm, en k3d (local) o en GKE.
 
