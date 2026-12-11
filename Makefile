@@ -313,3 +313,9 @@ phishing-model-activate: ## TFI stage 10: activate VERSION and redeploy with it;
 	cd phishing && $(PHISHING_PY) python -m db.storage activate $(VERSION)
 	helm upgrade phishing helm/charts/phishing --reuse-values --set model.version=$(VERSION) --wait --timeout 5m
 	@echo "active: $(VERSION). Rollback: make phishing-model-activate VERSION=<previous version>"
+
+# --- TFI stage 12: the report -------------------------------------------------
+.PHONY: phishing-informe
+
+phishing-informe: ## TFI stage 12: docs/tfi/informe.md -> informe.pdf (pandoc + Chromium, nothing to install)
+	uv run --python $(PYTHON) --with pypandoc_binary==1.17 --with playwright==1.63.0 python scripts/informe_pdf.py
