@@ -1,7 +1,7 @@
 ---
 title: "Detector de dominios de phishing — primera capa"
 subtitle: "Trabajo Final Integrador · Infraestructura Tecnológica para Inteligencia Artificial"
-author: "Hernán Loisa"
+author: "Hernán Esteban Loisa"
 date: "Diciembre de 2026"
 lang: es
 toc: true
