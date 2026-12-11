@@ -254,3 +254,151 @@ Terraform crea todo el ambiente reutilizando los módulos del template de la cá
 **El despliegue no crea infraestructura ni secretos.** El cluster, y su costo, los maneja una persona; las contraseñas nunca pasan por GitHub. El workflow verifica que el cluster esté prendido y que los secretos existan, y falla temprano y con un mensaje claro si falta algo. En la práctica pasó: la primera corrida se frenó por una variable faltante, antes de tocar nada.
 
 ![Resumen de un despliegue en GKE desde GitHub Actions](img/12-gke-deploy.png)
+
+# Observabilidad y escalado
+
+**Métricas.** La API, el consumidor y el enriquecimiento exponen métricas Prometheus: pedidos por cliente, dominios por veredicto, latencia, distribución de scores, versión del modelo, escrituras a la base, cola y descartes del stream, consultas DNS. Se recolectan con **PodMonitors** que viajan dentro del chart: el consumidor y el enriquecimiento no tienen Service porque nadie los llama, y un PodMonitor los encuentra por la etiqueta del pod. Si el cluster no tiene el stack de Prometheus, el chart se instala igual, sin esos recursos.
+
+**Alertas del caso.** Once reglas, validadas con `promtool`, con umbrales configurables:
+
+| Grupo | Alertas |
+|---|---|
+| Stream | el stream calló, el consumidor no está, se pierden dominios, la API falla vista desde el consumidor, el consumidor satura su CPU |
+| API | latencia alta, errores del modelo, fallas al escribir en la base, el HPA llegó al máximo de réplicas |
+| Etiquetas | 13 horas sin una ingesta de feeds exitosa |
+| Modelo | el porcentaje de dominios marcados supera lo esperado (deriva) |
+
+Los errores 5xx de la API se miden **desde el cliente**, porque la API no cuenta sus propias caídas. Las alertas se evalúan y se ven en Prometheus y Grafana; enviarlas por mail o chat requiere activar Alertmanager, que en el stack de la cátedra está apagado.
+
+![Dashboard del servicio en Grafana: bloque de la API](img/12-grafana-api.png)
+
+**Escalado.** La API escala con un HPA por CPU (de 2 a 8 réplicas en GKE). El consumidor y el enriquecimiento quedan en **una réplica a propósito**: dos consumidores leerían el mismo stream y revisarían todo dos veces, y dos enriquecedores duplicarían las consultas DNS. En k3d, con el stream real, el HPA llevó la API al máximo y la alerta `PhishingApiAtMaxReplicas` se disparó: avisa que falta capacidad antes de que se pierdan dominios.
+
+**Un hallazgo de la observabilidad.** El consumidor medía una latencia de ~10 s por lote, mientras la API medía ~300 ms para los mismos pedidos. La primera sospecha (la API limitada por CPU) se descartó con los datos: la API estaba casi ociosa. El consumidor usaba **un núcleo entero**: es un solo proceso de Python, y con el bucle de eventos saturado leía tarde las respuestas y no contestaba a tiempo los *ping* del WebSocket. Escalar no servía; había que optimizarlo, y se hizo en la etapa de pruebas.
+
+# Reentrenamiento continuo
+
+**Etiquetas tardías.** Un CronJob trae cada 6 horas dominios de phishing confirmados por fuentes públicas (OpenPhish y Phishing.Database) y guarda la primera vez que los vio. La ingesta tiene **protección contra datos falsos**: solo hostnames válidos; nunca un dominio cuyo registrable esté en el top 10.000 de Tranco (plataformas masivas: un feed que las lista está equivocado o abusado); un feed casi vacío se considera roto; y una avalancha repentina aborta la corrida para esa fuente. La primera carga, 368.924 dominios, quedó marcada como *baseline*: esos dominios se publicaron antes de que empezáramos a mirar, y no cuentan para la anticipación.
+
+**Anticipación.** Con las primeras etiquetas frescas, **9 de 9** dominios que el stream había marcado fueron publicados después por OpenPhish, con una mediana de **15,5 horas** de ventaja. Es una muestra chica, y la ventaja real está entre 6,5 y 15,5 horas, porque el CronJob no corrió mientras la máquina estaba suspendida.
+
+**Champion/challenger.** El challenger se entrena con el **mismo algoritmo e hiperparámetros** que el modelo activo (solo cambian los datos), sobre el dataset base más dominios de Certificate Transparency: positivos de los feeds y negativos del stream. Después **los dos se evalúan sobre datos que ninguno vio**: la población original, los dominios de CT y las etiquetas que los feeds publicaron **después** del corte de datos. Solo se promueve si mejora en CT sin perder recall en los otros dos segmentos y pasa los casos de control.
+
+| Competencia | Población original (recall) | CT (precisión promedio) | Etiquetas frescas (recall) | Decisión |
+|---|---|---|---|---|
+| 1: negativos con la mezcla real del stream | 0,789 → 0,776 | 0,717 → **0,864** | 0,930 → **0,435** | **rechazado** |
+| 2: negativos solo no marcados | 0,779 → 0,781 | 0,919 → 0,930 | 0,930 → 0,937 | **promovido** |
+
+La primera competencia es el resultado más importante de la etapa. En CT el challenger parecía mucho mejor, pero **perdía la mitad del phishing nuevo**. Los negativos tomados de dominios que nadie reportó incluían mucho phishing sin reportar (los feeds cubren una fracción mínima: de cientos de miles de dominios marcados del stream, solo 41 figuraban en un feed), y el modelo aprendió a dejar de marcarlo. El test de CT tenía el mismo sesgo; **solo las etiquetas frescas, de una fuente independiente y posteriores en el tiempo, lo mostraron**. Sin esa evaluación, se habría promovido un modelo peor.
+
+El segundo challenger se promovió y se desplegó, y el **rollback** se probó en los dos sentidos: cada cambio de versión tardó unos dos minutos, con un solo comando. Pero en producción **la deriva no bajó**: el modelo nuevo marcó el 40,8% del stream contra el 39,8% del anterior. Para que el modelo marque menos dominios de CT hay que enseñarle cuáles son legítimos, y los únicos ejemplos disponibles traen demasiado phishing sin reportar.
+
+# Pruebas y análisis
+
+## El consumidor: perfilado y optimización
+
+Un perfilado con `py-spy` mostró que el 40% de la CPU se iba en **normalizar cada nombre recibido**, incluso los que después se descartaban: parsear como URL, calcular el dominio registrable y probar si era una IP lanzando y atrapando una excepción por cada nombre. Se agregaron una **caché acotada** de nombre a dominio registrable (Certificate Transparency repite muchísimo) y un **atajo** para descartar rápido que un nombre con letras sea una IP. El comportamiento no cambió: los tests existentes pasan igual.
+
+| Métrica, con el stream real | Antes | Después |
+|---|---|---|
+| CPU del consumidor | 0,99 núcleos (saturado) | **0,59 núcleos** |
+| p95 de los lotes enviados a la API | ~10 s, con timeouts | **0,53 s** |
+| Reconexiones del WebSocket en 10 minutos | frecuentes | 0 |
+
+## La API bajo carga
+
+La carga la generó **k6 dentro del cluster**, para que el Service la repartiera entre todas las réplicas (con un *port-forward* iría toda a un pod). Se fijaron las réplicas con el HPA apagado y se midió 60 segundos por cada nivel de concurrencia, con lotes de 10 dominios reales. En las 26 corridas **no hubo ningún error**.
+
+| Réplicas | k3d: pedidos/s con 10 clientes | GKE: pedidos/s con 10 clientes | GKE: p95 con 10 clientes |
+|---|---|---|---|
+| 1 | 7,3 | 23,7 | 608 ms |
+| 3 | 26,2 | 91,4 | 259 ms |
+| 5 | 30,3 | 94,3 | 203 ms |
+
+- **Una réplica atiende de a un pedido por vez.** Con una sola, el throughput queda fijo haya 1 o 10 clientes, y la latencia crece en proporción. Cuadra con la ley de Little: 10 pedidos en vuelo ÷ 23,7 por segundo = 0,42 s, y la mediana medida fue 0,40 s. **Escalan las réplicas, no la concurrencia dentro de un pod.**
+- **En GKE, de 1 a 3 réplicas el throughput se multiplica por 3,9.** En k3d el salto es menor porque todas las réplicas comparten los núcleos de la notebook.
+- **De 3 a 5 casi no sube.** El cuello pasó a los dos nodos (4 vCPU compartidos con k6, PostgreSQL y el sistema). El autoscaler de nodos no agregó un tercero porque decide por los recursos **pedidos**, no por el uso real.
+
+**El tamaño del lote importa más que todo lo anterior.** Con 3 réplicas y 5 clientes, la API procesó 37 dominios por segundo de a uno, y **4.308 (k3d) u 8.433 (GKE) con lotes de 500**. Casi todo el costo de un pedido es fijo: el modelo tarda ~0,004 ms por dominio. Por eso el consumidor manda lotes de 500, y por eso para clientes interactivos la capacidad se gana con réplicas.
+
+## El flujo completo
+
+Con lotes de 500, la capacidad de la API supera en más de 40 veces lo que llega después de los filtros (~100 a 200 dominios por segundo) y alcanza para el stream crudo completo (~4.900 por segundo). El componente que fijaba el límite era el consumidor, y después de la optimización le queda margen.
+
+# Costos
+
+| Concepto | Costo |
+|---|---|
+| Recursos permanentes (red, bucket, repositorio de imágenes, identidades, presupuesto) | prácticamente nulo |
+| Plano de control del cluster zonal | cubierto por el crédito gratuito de GKE |
+| Un nodo `e2-standard-2` | ~USD 0,07 por hora |
+| Cada sesión en GKE (prueba, carga o capturas, de 35 a 60 minutos) | ~USD 0,05 a 0,15 |
+| Desarrollo, observabilidad, reentrenamiento y la mayoría de las pruebas | sin costo (k3d en la notebook) |
+
+**Estimación por dominio**, como orden de magnitud: dos nodos (~USD 0,13 por hora) procesaron ~8.400 dominios por segundo con lotes de 500, unos 30 millones por hora. Es **menos de un centavo de dólar por millón de dominios** en cómputo.
+
+La disciplina de costos fue parte del diseño: el cluster se prende solo para trabajar, cada sesión termina con un apagado que verifica que no quedan clusters ni discos, el repositorio de imágenes se limpia solo y una alerta de presupuesto avisa antes de cualquier sorpresa.
+
+# Limitaciones y trabajo futuro
+
+| Limitación | Trabajo futuro |
+|---|---|
+| **La deriva frente a Certificate Transparency no se corrigió**: el modelo marca ~40% de los dominios nuevos | negativos confiables: dominios de CT que siguen activos a los 30 días, nunca aparecieron en un feed y entraron a un ranking |
+| Techo de recall de ~65% con solo el nombre | sumar señales de primera capa: DNS (ya se recolecta), antigüedad del dominio para una muestra |
+| La base es una sola réplica, sin backups automáticos ni retención | réplica, `pg_dump` periódico a Cloud Storage y retención por fecha |
+| Límite de tasa por réplica, no global | Ingress o almacén compartido |
+| La API no está expuesta a internet | Ingress con TLS y límite global |
+| Activar un modelo es un comando, no un commit | flujo declarativo: la versión en los valores y el cambio por Pull Request |
+| Notificaciones de alertas desactivadas | activar Alertmanager con un receptor |
+| Una sola zona | cluster regional, a mayor costo |
+| Los feeds cubren una fracción mínima del phishing real | sumar fuentes y medir su cobertura |
+
+# Conclusiones
+
+El trabajo cumplió el objetivo de construir una primera capa de detección **completa y operable**: del dataset al modelo, del modelo a un servicio con contrato, del servicio a una plataforma reproducible en local y en la nube, con despliegue sin llaves, observabilidad, reentrenamiento controlado y pruebas de carga.
+
+Tres aprendizajes atraviesan el trabajo:
+
+1. **Las métricas del test no alcanzan.** El dataset traía atajos que daban un 99,5% de accuracy sin aprender nada; corregidos, el modelo rindió bien en el test, y aun así marcó el 40% de los dominios reales. Cada etapa tuvo que medir el sistema **donde va a funcionar**.
+2. **La infraestructura es lo que permite medir y corregir.** El hallazgo de la deriva salió del flujo real; el del consumidor saturado, de la observabilidad; y la decisión de no promover un modelo peor, de una evaluación con datos independientes en el tiempo. Sin esa infraestructura, cada uno habría sido un problema en producción.
+3. **Operar con costo controlado es una decisión de diseño.** Infraestructura efímera, identidades con lo mínimo, límites explícitos y una alerta de presupuesto permitieron usar la nube cada vez que hizo falta, por centavos.
+
+La primera capa ya anticipa a un feed público por horas en los casos medidos. Para que su salida sea usable sobre todo el flujo de dominios nuevos, el próximo paso es conseguir negativos confiables y sumar señales que el nombre solo no tiene.
+
+# Referencias
+
+- Prasad, A. y Chandra, S. (2024). *PhiUSIIL: A diverse security profile empowered phishing URL detection framework based on similarity index and incremental learning*. Computers & Security, 136. https://doi.org/10.1016/j.cose.2023.103545. Dataset en UCI Machine Learning Repository, licencia CC BY 4.0.
+- Le Pochat, V. et al. (2019). *Tranco: A Research-Oriented Top Sites Ranking Hardened Against Manipulation*. NDSS Symposium.
+- Cisco Umbrella Popularity List. https://umbrella-static.s3-us-west-1.amazonaws.com/index.html
+- OpenPhish, feed comunitario. https://openphish.com
+- Phishing.Database. https://github.com/Phishing-Database/Phishing.Database
+- certstream-server-go (licencia MIT). https://github.com/d-Rickyy-b/certstream-server-go
+- Template de la cátedra: dpetrocelli/infra-cloud-template. https://github.com/dpetrocelli/infra-cloud-template
+
+# Anexo: capturas
+
+![Pull Requests por etapa, todos integrados con merge commit](img/12-github-prs.png)
+
+![Dashboard en Grafana: el flujo de Certificate Transparency](img/12-grafana-stream.png)
+
+![CPU por proceso: el consumidor, después de la optimización](img/12-grafana-cpu.png)
+
+![Alertas del caso en Prometheus](img/12-prometheus-alerts.png)
+
+![Targets de Prometheus: los PodMonitors del servicio](img/12-prometheus-targets.png)
+
+![Imágenes en Artifact Registry, etiquetadas con el SHA del commit](img/12-gcp-artifact-registry.png)
+
+![Política de limpieza del repositorio de imágenes](img/12-gcp-cleanup-policy.png)
+
+![Registro de modelos en Cloud Storage](img/12-gcp-bucket.png)
+
+![Una versión del registro: el modelo y su metadata](img/12-gcp-bucket-version.png)
+
+![Cuentas de servicio conectadas a la federación de identidades](img/12-gcp-wif-accounts.png)
+
+![Presupuesto y alertas de facturación](img/12-gcp-budget.png)
+
+![Nodos del cluster de GKE](img/12-gke-nodes.png)
+
+![El servicio en GKE: nodos, pods, HPA, CronJob y descarga del modelo sin llaves](img/12-gke-kubectl.png)
