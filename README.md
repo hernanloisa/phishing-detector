@@ -20,7 +20,7 @@ Un servicio que clasifica dominios como sospechosos de phishing **sin abrir la p
 | Champion/challenger | un challenger rechazado (perdía la mitad del phishing nuevo) y uno promovido (`v20261210_182856`) |
 | Consumer del stream, después de perfilar y optimizar | CPU de 0,99 a 0,59 núcleos; p95 de los lotes de ~10 s a 0,53 s |
 | API en GKE (3 réplicas, lotes de 500) | 8.433 dominios por segundo, sin errores |
-| Costo de una sesión de pruebas en GKE | ~USD 0,10 a 0,15 por hora (fuera de eso, todo corre en local sin costo) |
+| Costo en GKE | ~USD 0,07 por hora por nodo, solo mientras el cluster está prendido (el resto corre en local sin costo) |
 
 El detalle de cada número está en los documentos de `docs/tfi/` (abajo).
 

@@ -27,7 +27,7 @@ Los resultados más relevantes:
 | Champion/challenger | un challenger rechazado (perdía la mitad del phishing nuevo) y uno promovido |
 | Consumer, después de perfilar y optimizar | CPU de 0,99 a 0,59 núcleos; p95 de los lotes de ~10 s a 0,53 s |
 | API en GKE (3 réplicas, lotes de 500) | 8.433 dominios por segundo, sin errores |
-| Costo | ~USD 0,10 por hora de cluster; fuera de las pruebas, todo corrió en local sin costo |
+| Costo | ~USD 0,07 por hora por nodo de GKE, solo mientras el cluster está prendido; el resto corrió en local sin costo |
 
 El hallazgo central es que **el modelo no generaliza a la población real de Certificate Transparency**: marca alrededor del 40% de los dominios nuevos. Los feeds públicos de phishing permiten medir y reentrenar con seguridad, pero no alcanzan para corregir esa deriva: los negativos disponibles traen demasiado phishing sin reportar. El sistema lo detecta, lo mide y evita promover un modelo peor, pero la corrección de fondo necesita negativos confiables, que se identifican con semanas de observación.
 
@@ -215,7 +215,7 @@ Terraform crea todo el ambiente reutilizando los módulos del template de la cá
 | Recurso | Detalle |
 |---|---|
 | Red | VPC y subred propias |
-| Artifact Registry | repositorio `phishing`, con política de limpieza (conserva las 5 imágenes más recientes y los tags `v*`) |
+| Artifact Registry | repositorio `phishing`, con política de limpieza (conserva las 5 versiones más recientes y los tags `v*`) |
 | Bucket del registro de modelos | acceso público bloqueado y versionado de objetos |
 | Cuenta `phishing-runtime` | solo lectura del bucket |
 | Presupuesto | USD 20 por mes, con avisos al 50, 90 y 100% |
@@ -307,7 +307,7 @@ Un perfilado con `py-spy` mostró que el 40% de la CPU se iba en **normalizar ca
 
 ## La API bajo carga
 
-La carga la generó **k6 dentro del cluster**, para que el Service la repartiera entre todas las réplicas (con un *port-forward* iría toda a un pod). Se fijaron las réplicas con el HPA apagado y se midió 60 segundos por cada nivel de concurrencia, con lotes de 10 dominios reales. En las 26 corridas **no hubo ningún error**.
+La carga la generó **k6 dentro del cluster**, para que el Service la repartiera entre todas las réplicas (con un *port-forward* iría toda a un pod). Se fijaron las réplicas con el HPA apagado y se midió 60 segundos por cada nivel de concurrencia, con lotes de 10 dominios reales. En las 28 combinaciones medidas **no hubo ningún error**.
 
 | Réplicas | k3d: pedidos/s con 10 clientes | GKE: pedidos/s con 10 clientes | GKE: p95 con 10 clientes |
 |---|---|---|---|
@@ -319,11 +319,11 @@ La carga la generó **k6 dentro del cluster**, para que el Service la repartiera
 - **En GKE, de 1 a 3 réplicas el throughput se multiplica por 3,9.** En k3d el salto es menor porque todas las réplicas comparten los núcleos de la notebook.
 - **De 3 a 5 casi no sube.** El cuello pasó a los dos nodos (4 vCPU compartidos con k6, PostgreSQL y el sistema). El autoscaler de nodos no agregó un tercero porque decide por los recursos **pedidos**, no por el uso real.
 
-**El tamaño del lote importa más que todo lo anterior.** Con 3 réplicas y 5 clientes, la API procesó 37 dominios por segundo de a uno, y **4.308 (k3d) u 8.433 (GKE) con lotes de 500**. Casi todo el costo de un pedido es fijo: el modelo tarda ~0,004 ms por dominio. Por eso el consumidor manda lotes de 500, y por eso para clientes interactivos la capacidad se gana con réplicas.
+**El tamaño del lote importa más que todo lo anterior.** Con 3 réplicas y 5 clientes, en k3d la API procesó 37 dominios por segundo de a uno y **4.308 con lotes de 500**; en GKE, con lotes de 500, **8.433**. Casi todo el costo de un pedido es fijo: el modelo tarda ~0,004 ms por dominio. Por eso el consumidor manda lotes de 500, y por eso para clientes interactivos la capacidad se gana con réplicas.
 
 ## El flujo completo
 
-Con lotes de 500, la capacidad de la API supera en más de 40 veces lo que llega después de los filtros (~100 a 200 dominios por segundo) y alcanza para el stream crudo completo (~4.900 por segundo). El componente que fijaba el límite era el consumidor, y después de la optimización le queda margen.
+Con lotes de 500, la capacidad de la API supera entre 20 y 80 veces lo que llega después de los filtros (~100 a 200 dominios por segundo). En GKE (8.433 por segundo) alcanzaría incluso para el stream crudo completo (~4.900 por segundo), sin filtrar. El componente que fijaba el límite era el consumidor, y después de la optimización le queda margen.
 
 # Costos
 
