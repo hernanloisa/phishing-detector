@@ -56,6 +56,10 @@ nav#TOC > ul { padding-left: 0; }
 nav#TOC li { text-align: left; margin: .15rem 0; }
 nav#TOC a { color: #1a1a1a; }
 .header-section-number { color: #3b5b8c; margin-right: .4em; }
+pre { font-family: "DejaVu Sans Mono", "Liberation Mono", monospace; font-size: .78rem;
+      background: #f4f6f9; border: 1px solid #dde3ea; border-radius: 4px; padding: .5rem .7rem;
+      white-space: pre-wrap; word-break: break-word; break-inside: avoid; line-height: 1.35; }
+pre code { background: none; padding: 0; font-size: inherit; }
 """
 
 
