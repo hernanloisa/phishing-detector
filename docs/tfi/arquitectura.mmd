@@ -1,0 +1,43 @@
+flowchart TB
+    subgraph ext["Fuentes externas"]
+        direction LR
+        CT[("Certificate Transparency<br/>logs públicos")]
+        FEEDS[["OpenPhish · Phishing.Database · Tranco"]]
+    end
+    CLI(["Clientes: correo, bots, extensiones"])
+
+    subgraph k8s["Cluster Kubernetes · k3d (local) o GKE (nube)"]
+        direction TB
+        CS["certstream"]
+        CON["consumer<br/>filtros · dedup · caché"]
+        API["API FastAPI<br/>POST /v1/check · HPA"]
+        PG[("PostgreSQL<br/>predicciones · versiones · etiquetas")]
+        ENR["enrich DNS"]
+        FJ["feeds<br/>CronJob cada 6 h"]
+        OBS["Prometheus + Grafana<br/>11 alertas"]
+    end
+
+    subgraph ml["Ciclo del modelo"]
+        direction LR
+        DS["ct_dataset"]
+        CH["challenge<br/>champion / challenger"]
+        REG[("registro de versiones<br/>bucket GCS")]
+    end
+
+    subgraph cicd["CI/CD · GitHub Actions con OIDC"]
+        direction LR
+        CI["ci: test · build · publish"]
+        AR[("Artifact Registry")]
+        DEP["deploy manual"]
+    end
+
+    CT --> CS --> CON -- "lotes de 500" --> API
+    CLI --> API
+    FEEDS --> FJ
+    API --> PG
+    ENR --> PG
+    FJ --> PG
+    OBS -. "métricas" .-> API
+    PG --> DS --> CH --> REG
+    REG -- "modelo" --> API
+    CI --> AR --> DEP --> API
