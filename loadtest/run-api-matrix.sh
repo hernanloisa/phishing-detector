@@ -5,7 +5,7 @@
 # api_matrix.jsonl. The HPA is turned back on at the end, even on failure.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-OUT=loadtest/results
+OUT="${OUT:-loadtest/results}"
 REPLICAS="${REPLICAS:-1 3 5}"
 BATCH="${BATCH:-10}"
 LEVELS="${LEVELS:-1,2,5,10}"
