@@ -1,0 +1,6 @@
+
+=== RESULTS replicas=3 ===
+{"label":"replicas=3","concurrency":1,"batch":10,"requests":1606,"requests_per_s":26.8,"domains_per_s":268,"p50_ms":32.4,"p95_ms":63.5,"p99_ms":91.6,"failed":0}
+{"label":"replicas=3","concurrency":2,"batch":10,"requests":1726,"requests_per_s":28.8,"domains_per_s":288,"p50_ms":62.4,"p95_ms":118.7,"p99_ms":170.1,"failed":0}
+{"label":"replicas=3","concurrency":5,"batch":10,"requests":5527,"requests_per_s":92.1,"domains_per_s":921,"p50_ms":21.5,"p95_ms":144,"p99_ms":200.6,"failed":0}
+{"label":"replicas=3","concurrency":10,"batch":10,"requests":5482,"requests_per_s":91.4,"domains_per_s":914,"p50_ms":65.9,"p95_ms":259.3,"p99_ms":337.2,"failed":0}
