@@ -153,7 +153,54 @@ El servicio lo consumen otros sistemas, así que su interfaz es un **contrato** 
 | `GET /healthz` | no | 200 con el modelo cargado, 503 si no |
 | `GET /metrics` | no | métricas Prometheus |
 
-Cada elemento del lote puede ser un dominio o una URL completa: el servicio la normaliza igual que en el entrenamiento. La respuesta trae, **por cada dominio y en el mismo orden**, el hostname normalizado, el dominio registrable, el score y el veredicto según el umbral pedido. Un dominio inválido no hace fallar el lote: vuelve con su error y el resto se procesa. Cada respuesta incluye la versión del modelo que contestó, para poder auditar una decisión después.
+**Entrada de `POST /v1/check`.** Un JSON con `domains`, de 1 a 1.000 elementos de hasta 2.048 caracteres, y `threshold`, opcional, entre 0 y 1 (si no viene, 0,5). Cada elemento puede ser un dominio o una URL completa: el servicio la normaliza igual que en el entrenamiento (saca esquema, `www`, puerto, ruta y usuario).
+
+```bash
+curl -s -X POST http://localhost:8080/v1/check \
+  -H "X-API-Key: $API_KEY" -H "Content-Type: application/json" \
+  -d '{"domains": ["mail.google.com", "galicia-seguridad-login.xyz",
+                   "https://mercadolibre.com.ar/ofertas", "no es un dominio"],
+       "threshold": 0.5}'
+```
+
+**Salida (200).** Respuesta real del modelo `v20261130_211552`:
+
+```json
+{
+  "model_version": "v20261130_211552",
+  "threshold": 0.5,
+  "summary": {"checked": 4, "phishing": 1, "legitimate": 2, "errors": 1},
+  "results": [
+    {"input": "mail.google.com", "hostname": "mail.google.com",
+     "registrable_domain": "google.com", "score": 0.0021, "is_phishing": false},
+    {"input": "galicia-seguridad-login.xyz", "hostname": "galicia-seguridad-login.xyz",
+     "registrable_domain": "galicia-seguridad-login.xyz", "score": 0.9993,
+     "is_phishing": true},
+    {"input": "https://mercadolibre.com.ar/ofertas", "hostname": "mercadolibre.com.ar",
+     "registrable_domain": "mercadolibre.com.ar", "score": 0.1507, "is_phishing": false},
+    {"input": "no es un dominio",
+     "error": "invalid domain: not a valid hostname: 'no es un dominio'"}
+  ]
+}
+```
+
+La respuesta trae **un resultado por dominio, en el mismo orden** en que llegaron. `score` es la probabilidad de phishing y `is_phishing` es solo `score >= threshold`: el cliente recibe el score para poder elegir su propio umbral. Un dominio inválido no hace fallar el lote: vuelve con `error` y sin score, y el resto se procesa. `model_version` dice qué modelo contestó, para poder auditar una decisión después.
+
+Los otros endpoints: `GET /v1/versions` devuelve la versión activa con sus métricas de test y las versiones disponibles; `GET /metrics`, el texto de Prometheus, y `GET /healthz` responde:
+
+```json
+{"status": "ok", "model_version": "v20261130_211552"}
+```
+
+| Código | Cuándo | Qué hace el cliente |
+|---|---|---|
+| 401 | falta `X-API-Key` o es inválida | revisar la configuración; no reintentar |
+| 413 | más de 1.000 dominios | partir el lote |
+| 422 | lista vacía, `threshold` fuera de 0–1, campo mal escrito o un elemento de más de 2.048 caracteres | corregir el pedido; no reintentar |
+| 429 | se superó el límite de dominios por minuto | esperar lo que indica `Retry-After` y reintentar |
+| 503 | el modelo no está cargado | reintentar más tarde, con espera creciente |
+
+Los errores devuelven `{"detail": "..."}` con el motivo.
 
 **Seguridad y uso:**
 
@@ -255,6 +302,47 @@ Terraform crea todo el ambiente reutilizando los módulos del template de la cá
 
 ![Resumen de un despliegue en GKE desde GitHub Actions](img/12-gke-deploy.png)
 
+# Despliegue reproducible
+
+Todo el ambiente se recrea desde el repositorio. Lo único que no está en git son la configuración con datos de la cuenta (`phishing.tfvars` y `backend.hcl`, con ejemplos en `terraform/envs/phishing/`) y los secretos, que se generan al azar en cada despliegue. `make help` lista todos los atajos.
+
+**Requisitos.** Docker, k3d, kubectl, Helm y uv. Para la nube, además, gcloud, Terraform y un proyecto de GCP con facturación.
+
+**1. El modelo.** El registro de versiones no está en git. Se genera entrenando (con el dataset en `data/`) o se baja del bucket:
+
+```bash
+gcloud storage rsync -r gs://<proyecto>-phishing-registry/registry registry
+```
+
+**2. En local, con k3d (sin costo):**
+
+```bash
+make test-phishing                    # la suite de tests
+make phishing-k3d-up                  # cluster local con el registro montado
+make phishing-k3d-secrets             # secretos al azar, solo en el cluster
+make phishing-k3d-deploy MODEL_VERSION=v20261210_182856
+make phishing-obs-up                  # Prometheus, Grafana y el dashboard
+```
+
+**3. Verificar** que la API responde con el modelo pedido:
+
+```bash
+kubectl port-forward deploy/phishing-api 8080:8080 &
+curl -s http://localhost:8080/healthz
+```
+
+**4. En GKE (cobra mientras el cluster está prendido).** La primera vez se aplica Terraform en `terraform/envs/phishing` con el cluster apagado: crea la red, el bucket, Artifact Registry, las identidades sin llaves y el presupuesto, que no tienen costo apreciable. Después se cargan en el repositorio de GitHub las variables que usan los workflows (proyecto, proveedor de identidad y cuentas de servicio). Cada sesión de trabajo es:
+
+```bash
+make phishing-gke-on                  # Terraform crea el cluster (unos 10 minutos)
+make phishing-gke-secrets             # secretos al azar en el cluster
+# GitHub: Actions → deploy → Run workflow, con image_tag (el SHA que publicó ci)
+#         y model_version (por ejemplo v20261210_182856)
+make phishing-gke-off                 # destruye el cluster y el disco de PostgreSQL
+```
+
+El apagado termina verificando que no quedan clusters ni discos del proyecto. En local, `k3d cluster stop phishing` libera la notebook sin borrar nada.
+
 # Observabilidad y escalado
 
 **Métricas.** La API, el consumidor y el enriquecimiento exponen métricas Prometheus: pedidos por cliente, dominios por veredicto, latencia, distribución de scores, versión del modelo, escrituras a la base, cola y descartes del stream, consultas DNS. Se recolectan con **PodMonitors** que viajan dentro del chart: el consumidor y el enriquecimiento no tienen Service porque nadie los llama, y un PodMonitor los encuentra por la etiqueta del pod. Si el cluster no tiene el stack de Prometheus, el chart se instala igual, sin esos recursos.
@@ -309,15 +397,25 @@ Un perfilado con `py-spy` mostró que el 40% de la CPU se iba en **normalizar ca
 
 La carga la generó **k6 dentro del cluster**, para que el Service la repartiera entre todas las réplicas (con un *port-forward* iría toda a un pod). Se fijaron las réplicas con el HPA apagado y se midió 60 segundos por cada nivel de concurrencia, con lotes de 10 dominios reales. En las 28 combinaciones medidas **no hubo ningún error**.
 
-| Réplicas | k3d: pedidos/s con 10 clientes | GKE: pedidos/s con 10 clientes | GKE: p95 con 10 clientes |
-|---|---|---|---|
-| 1 | 7,3 | 23,7 | 608 ms |
-| 3 | 26,2 | 91,4 | 259 ms |
-| 5 | 30,3 | 94,3 | 203 ms |
+Pedidos por segundo y, entre paréntesis, la latencia p95, con lotes de 10 dominios:
 
-- **Una réplica atiende de a un pedido por vez.** Con una sola, el throughput queda fijo haya 1 o 10 clientes, y la latencia crece en proporción. Cuadra con la ley de Little: 10 pedidos en vuelo ÷ 23,7 por segundo = 0,42 s, y la mediana medida fue 0,40 s. **Escalan las réplicas, no la concurrencia dentro de un pod.**
-- **En GKE, de 1 a 3 réplicas el throughput se multiplica por 3,9.** En k3d el salto es menor porque todas las réplicas comparten los núcleos de la notebook.
-- **De 3 a 5 casi no sube.** El cuello pasó a los dos nodos (4 vCPU compartidos con k6, PostgreSQL y el sistema). El autoscaler de nodos no agregó un tercero porque decide por los recursos **pedidos**, no por el uso real.
+| GKE | 1 cliente | 2 clientes | 5 clientes | 10 clientes |
+|---|---|---|---|---|
+| **1 réplica** | 26,5 (74 ms) | 25,5 (146 ms) | 24,8 (321 ms) | 23,7 (608 ms) |
+| **3 réplicas** | 26,8 (64 ms) | 28,8 (119 ms) | 92,1 (144 ms) | 91,4 (259 ms) |
+| **5 réplicas** | 54,4 (22 ms) | 79,0 (50 ms) | 91,6 (194 ms) | 94,3 (203 ms) |
+
+| k3d (notebook) | 1 cliente | 2 clientes | 5 clientes | 10 clientes |
+|---|---|---|---|---|
+| **1 réplica** | 7,4 (307 ms) | 6,6 (605 ms) | 6,4 (1.477 ms) | 7,3 (2.364 ms) |
+| **3 réplicas** | 10,5 (175 ms) | 11,1 (318 ms) | 17,4 (554 ms) | 26,2 (757 ms) |
+| **5 réplicas** | 9,3 (230 ms) | 17,6 (237 ms) | 25,3 (463 ms) | 30,3 (720 ms) |
+
+- **Una réplica atiende de a un pedido por vez.** Con una sola, el throughput queda fijo entre 24 y 27 pedidos por segundo haya 1 o 10 clientes, y el p95 crece en proporción, de 74 a 608 ms. Cuadra con la ley de Little: 10 pedidos en vuelo ÷ 23,7 por segundo = 0,42 s, y la mediana medida fue 0,40 s. **Escalan las réplicas, no la concurrencia dentro de un pod.**
+- **Con pocos clientes, sumar réplicas no alcanza.** Cada cliente espera la respuesta antes de mandar el pedido siguiente, así que su ritmo lo fija la latencia: con 1 cliente y una mediana de 31 ms, el techo es ~32 pedidos por segundo, tenga el servicio 1 o 3 réplicas. Con 2 clientes y 3 réplicas tampoco mejora: el Service reparte **por conexión**, no por pedido, y lo más probable es que las dos conexiones hayan caído en el mismo pod. Recién con 5 clientes las 3 réplicas trabajan a la vez y el throughput se multiplica por 3,7 (92 contra 25).
+- **Con 5 réplicas y pocos clientes cada pedido fue más rápido** (mediana de 17 ms contra 31 ms), y por eso 1 y 2 clientes rinden más. La causa más probable es menos competencia por CPU en el nodo durante esas corridas; no se aisló.
+- **Con 5 y 10 clientes, de 3 a 5 réplicas casi no sube.** El cuello pasó a los dos nodos (4 vCPU compartidos con k6, PostgreSQL y el sistema). El autoscaler de nodos no agregó un tercero porque decide por los recursos **pedidos**, no por el uso real.
+- **En k3d se repiten los patrones con valores 3 a 4 veces menores**, porque las réplicas, k6 y el resto del servicio comparten los núcleos de la notebook.
 
 **El tamaño del lote importa más que todo lo anterior.** Con 3 réplicas y 5 clientes, en k3d la API procesó 37 dominios por segundo de a uno y **4.308 con lotes de 500**; en GKE, con lotes de 500, **8.433**. Casi todo el costo de un pedido es fijo: el modelo tarda ~0,004 ms por dominio. Por eso el consumidor manda lotes de 500, y por eso para clientes interactivos la capacidad se gana con réplicas.
 
@@ -339,7 +437,9 @@ Con lotes de 500, la capacidad de la API supera entre 20 y 80 veces lo que llega
 
 La disciplina de costos fue parte del diseño: el cluster se prende solo para trabajar, cada sesión termina con un apagado que verifica que no quedan clusters ni discos, el repositorio de imágenes se limpia solo y una alerta de presupuesto avisa antes de cualquier sorpresa.
 
-# Limitaciones y trabajo futuro
+# Limitaciones, ética y trabajo futuro
+
+## Limitaciones técnicas
 
 | Limitación | Trabajo futuro |
 |---|---|
@@ -352,6 +452,14 @@ La disciplina de costos fue parte del diseño: el cluster se prende solo para tr
 | Notificaciones de alertas desactivadas | activar Alertmanager con un receptor |
 | Una sola zona | cluster regional, a mayor costo |
 | Los feeds cubren una fracción mínima del phishing real | sumar fuentes y medir su cobertura |
+
+## Implicancias éticas
+
+**Datos.** Todas las fuentes son públicas y se usan según su licencia: PhiUSIIL (CC BY 4.0), Tranco, Cisco Umbrella, OpenPhish y Phishing.Database. El servicio guarda el hostname normalizado y **nunca la URL completa**, que puede llevar datos personales en la ruta o en los parámetros. Aun así, un hostname puede identificar a una persona (un sitio personal), y la base todavía no tiene una política de retención: en producción habría que fijar cuánto tiempo se guarda cada verificación y quién puede consultarla. Los reportes muestran las URLs maliciosas desactivadas (`hxxp`, `[.]`), para que nadie las abra por error.
+
+**Sesgos.** Los errores no caen al azar. Los falsos positivos recaen sobre sitios chicos, nuevos, con subdominios o alojados en plataformas gratuitas: los de emprendedores, estudiantes y organizaciones pequeñas, mientras que los sitios grandes quedan siempre limpios. Frente a la población de Certificate Transparency, el modelo marca cerca del 40% de los dominios nuevos. Por eso las métricas se reportan junto con casos de control y pruebas sobre otra población: una precisión alta en el dataset no garantiza un comportamiento justo en el mundo real.
+
+**Uso.** Es una primera capa: su salida es una señal para priorizar la revisión, no una sentencia. No debería usarse sola para bloquear, denunciar o dar de baja un sitio; esa decisión requiere el análisis del contenido (la segunda capa) o una persona. Por eso la API devuelve el score y no solo el veredicto, para que cada cliente elija el umbral según cuánto le cuesta cada error, y cada respuesta lleva la versión del modelo, para poder auditar y corregir una decisión. Del otro lado, un atacante podría usar la API para probar nombres hasta encontrar uno que no se marque: las API keys por cliente y el límite de tasa lo dificultan, y por eso la API no se expone abierta a internet.
 
 # Conclusiones
 
