@@ -1,7 +1,7 @@
 # Detector de dominios de phishing — primera capa
 
 Trabajo Final Integrador · Infraestructura Tecnológica para Inteligencia Artificial.
-Hernán Loisa · 2026.
+Hernán Esteban Loisa · 2026.
 
 ## Qué es
 
@@ -77,6 +77,10 @@ Requisitos: Docker, k3d, kubectl, Helm, [uv](https://docs.astral.sh/uv/) y, para
 
     gcloud storage rsync -r gs://<proyecto>-phishing-registry/registry registry
 
+Lo mismo vale para la **lista de dominios conocidos** que usa el consumer para filtrar (`data/processed/known_domains.txt`): se genera con `make phishing-umbrella phishing-known-domains` o se baja del bucket:
+
+    gcloud storage cp gs://<proyecto>-phishing-registry/known/known_domains.txt data/processed/
+
 **En local (k3d), sin costo:**
 
     make test-phishing                                    # la suite de tests
@@ -106,9 +110,9 @@ La configuración real de Terraform (`phishing.tfvars`, `backend.hcl`) no está 
 | `phishing/stream/` | consumer de Certificate Transparency y enriquecimiento DNS |
 | `phishing/labels/` | ingesta de feeds de phishing con protección contra datos falsos |
 | `phishing/analysis/` | análisis de datos y sesgo (etapas 1 y 2) |
-| `helm/charts/` | charts `phishing` y `phishing-postgres` |
+| `helm/charts/` | charts `phishing` (con PodMonitors, alertas y el CronJob de feeds) y `phishing-postgres` |
 | `terraform/` | módulos del template y el entorno `envs/phishing` |
-| `observability/` | valores del stack, dashboard y reglas |
+| `observability/` | valores del stack de Prometheus y Grafana, y el dashboard |
 | `loadtest/` | pruebas de carga con k6 y sus resultados |
 | `.github/workflows/` | `ci.yml` y `deploy.yml` |
 | `docs/tfi/` | documentación del trabajo, reportes y capturas |
