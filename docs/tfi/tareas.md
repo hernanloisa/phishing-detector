@@ -83,10 +83,10 @@ Lo marcado como *adaptar* ya existe en el template de la cátedra y se ajusta al
 - [x] Champion/challenger, etiquetas tardías, rollback, protección contra datos falsos (un challenger rechazado, uno promovido: `v20261210_182856`)
 
 ## Etapa 11 — Pruebas y análisis (C 4, P) — *adaptar* `loadtest/`
-- [ ] Antes de desplegar en GKE: subir `registry/v20261210_182856/` al bucket del registro
-- [ ] Perfilar y optimizar el consumer: un núcleo saturado (hallazgo de la etapa 9)
-- [ ] API: 1, 3 y 5 réplicas con 1, 2, 5 y 10 peticiones concurrentes
-- [ ] Flujo: dominios por segundo, latencia, costo y anticipación respecto de los feeds
+- [x] Antes de desplegar en GKE: subir `registry/v20261210_182856/` al bucket del registro
+- [x] Perfilar y optimizar el consumer: un núcleo saturado (hallazgo de la etapa 9)
+- [x] API: 1, 3 y 5 réplicas con 1, 2, 5 y 10 peticiones concurrentes
+- [x] Flujo: dominios por segundo, latencia, costo y anticipación respecto de los feeds
 
 ## Etapa 12 — Documentación e informe (C 5)
 - [ ] Capturas para el informe: dashboard «Phishing detector (TFI)» y `/alerts` en `firing` (antes y después de optimizar el consumer)
